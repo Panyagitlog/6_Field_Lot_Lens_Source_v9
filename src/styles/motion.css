@@ -1,0 +1,384 @@
+/* Lightweight motion. List rows never animate position while recycling. */
+.ll-frame {
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --fast: 150ms var(--ease-out);
+}
+.ll-motion {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 13px;
+  color: var(--muted);
+}
+.ll-layout-switch {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 1px 2px #14233b07;
+}
+.ll-frame .ll-layout-switch button {
+  display: grid;
+  place-items: center;
+  height: 29px;
+  width: 33px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  border-radius: 6px;
+}
+.ll-frame .ll-layout-switch button:hover {
+  color: var(--ink);
+  background: var(--raise);
+}
+.ll-frame .ll-layout-switch button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--wash);
+}
+.ll-cards.list-layout {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+.ll-cards.list-layout .ll-tile {
+  border-radius: 10px;
+}
+.ll-frame .ll-cards.list-layout .ll-enter {
+  display: grid;
+  grid-template-columns: 148px minmax(210px, 0.9fr) minmax(220px, 1.55fr) 66px;
+  align-items: center;
+  min-height: 63px;
+  gap: 14px;
+  padding: 10px 62px 10px 15px;
+}
+.ll-cards.list-layout .ll-card-top,
+.ll-cards.list-layout .ll-go {
+  margin: 0;
+}
+.ll-cards.list-layout .ll-enter b {
+  font-size: 14px;
+}
+.ll-cards.list-layout .ll-star {
+  top: 50%;
+  margin-top: -14px;
+}
+.ll-cards.list-layout .ll-enter .ll-desc {
+  font-size: 12px;
+}
+.ll-cards.list-layout .ll-symbol {
+  height: 32px;
+  width: 32px;
+}
+.ll-symbol {
+  transition: transform var(--fast);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 7%, transparent);
+}
+.ll-cards .ll-tile:focus-within {
+  border-color: var(--orange-400);
+}
+.ll-enter .ll-go svg,
+.ll-dock button > svg,
+.ll-star svg {
+  transition: transform var(--fast);
+}
+.ll-enter:is(:hover, :focus-visible) .ll-go svg {
+  transform: translate(2px, -2px);
+}
+.ll-enter:is(:hover, :focus-visible) .ll-symbol {
+  transform: scale(1.08);
+}
+.ll-dock:not(.tiny .ll-dock) button:hover > svg {
+  transform: translateX(2px);
+}
+.ll-frame .ll-cards .ll-star {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  right: 11px;
+  top: 11px;
+}
+.ll-frame .ll-cards .ll-star:hover {
+  background: var(--wash);
+  color: var(--accent);
+}
+.ll-frame .ll-cards .ll-star:hover svg {
+  transform: scale(1.13);
+}
+.ll-cards .ll-tile:active {
+  transform: scale(0.992);
+}
+.ll-frame .ll-palette {
+  border: 1px solid var(--edge);
+  padding: 0;
+  top: 13vh;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+}
+.ll-palette::backdrop {
+  background: rgba(7, 16, 33, 0.42);
+}
+.ll-finder-inner {
+  padding: 9px 10px 0;
+}
+.ll-frame .ll-palette .ll-options {
+  overflow: auto;
+  max-height: min(460px, 57vh);
+  scrollbar-width: thin;
+}
+.ll-frame .ll-palette .ll-options button {
+  color: var(--ink);
+  background: none;
+  border-radius: 8px;
+}
+.ll-frame .ll-palette .ll-options button[aria-selected="true"] {
+  color: var(--accent);
+  background: var(--wash);
+}
+.ll-frame .ll-palette .ll-options button[aria-selected="true"] small {
+  color: var(--ink);
+}
+.ll-palette .ll-options p {
+  padding: 22px 12px;
+  color: var(--muted);
+}
+.ll-frame .ll-palette input {
+  color: var(--ink);
+  font-size: 15px;
+  min-width: 0;
+}
+.ll-frame .ll-palette input::placeholder {
+  color: var(--muted);
+}
+.ll-palette footer {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 12px 9px;
+  margin-top: 6px;
+  border-top: 1px solid var(--edge);
+  font-size: 11px;
+  color: var(--muted);
+}
+.ll-palette footer span {
+  margin-left: auto;
+}
+.ll-palette footer svg {
+  width: 14px;
+  height: 14px;
+}
+.ll-palette footer svg:last-of-type {
+  margin-left: 12px;
+}
+.ll-palette kbd,
+.pay-search kbd {
+  padding: 2px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--edge);
+  color: var(--muted);
+  font: 11px var(--font-sans);
+  white-space: nowrap;
+  background: var(--canvas);
+}
+.ll-frame .pay-search input {
+  min-width: 0;
+  flex: 1;
+}
+.ll-frame .pay-search-clear {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 5px;
+}
+.ll-frame .pay-search-clear:hover {
+  background: var(--raise);
+}
+.pay [role="status"],
+.pay-summary b,
+.job-progress,
+.job-metrics b {
+  font-variant-numeric: tabular-nums;
+}
+.pay[data-saving] .pay-grid,
+.pay[data-saving] .pay-list,
+.pay[data-saving] .pay-modal footer {
+  pointer-events: none;
+}
+.pay-job .pay-icon.writing {
+  position: relative;
+}
+.pay-job .pay-icon .pay-progress-ring {
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.pay-progress-ring circle {
+  transition: stroke-dashoffset 150ms linear;
+}
+.pay .pay-scroll,
+.ll-deck,
+.ll-dock,
+.ll-palette {
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+  overscroll-behavior: contain;
+}
+.pay .pay-line:not(.gridhead) {
+  transition: background-color 100ms ease-out;
+}
+.pay .pay-line.picked,
+.pay .pay-person.picked {
+  background: var(--wash);
+}
+.pay .pay-line.picked {
+  box-shadow: inset 2px 0 var(--cta);
+}
+.pay .pay-line.picked .pay-status.Ready {
+  color: var(--ink);
+}
+.pay .pay-vrow {
+  contain: layout style;
+}
+.ll-frame .pay > .ll-skeleton {
+  margin: auto;
+}
+@keyframes llReveal {
+  from {
+    opacity: 0.2;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes llFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes llCheck {
+  0% {
+    transform: scale(0.76);
+  }
+  72% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes llRule {
+  from {
+    transform: scaleX(0.18);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ll-shell:not(.still) .ll-cards .ll-tile {
+    animation: llReveal var(--fast) backwards;
+    animation-delay: calc(min(5, var(--order)) * 10ms);
+  }
+  .ll-shell:not(.still) .ll-deck.inside,
+  .ll-shell:not(.still) .pay-preview,
+  .ll-shell:not(.still) .pay-paper img,
+  .ll-shell:not(.still) .ll-palette::backdrop {
+    animation: llFade var(--fast);
+  }
+  .ll-shell:not(.still)
+    :is(
+      .ll-finder-inner,
+      .ll-toast,
+      .pay-summary,
+      .pay-modal,
+      .pay-job > section,
+      .pay-columns.export,
+      .pay-drop
+    ) {
+    animation: llReveal var(--fast);
+  }
+  .ll-shell:not(.still) .ll-segments button[aria-pressed="true"]:after {
+    animation: llRule var(--fast);
+  }
+  .ll-shell:not(.still)
+    :is(
+      .ll-star[aria-pressed="true"] svg,
+      .pay-icon.success,
+      .pay-steps .done i,
+      .pay-steps .active i
+    ) {
+    animation: llCheck var(--fast);
+  }
+  .ll-shell:not(.still) .ctl:not(:disabled):active {
+    transform: translateY(1px);
+  }
+}
+.ll-frame .ll-shell.still *,
+.ll-frame .ll-shell.still *::after,
+.ll-frame .ll-shell.still *::before {
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ll-cards .ll-tile,
+  .ll-enter .ll-symbol,
+  .ll-enter .ll-go svg,
+  .ll-dock button > svg,
+  .ll-star svg {
+    transform: none !important;
+  }
+}
+.still .ll-cards .ll-tile,
+.still .ll-enter .ll-symbol,
+.still .ll-enter .ll-go svg,
+.still .ll-dock button > svg,
+.still .ll-star svg {
+  transform: none !important;
+}
+@media (max-width: 1220px) {
+  .ll-frame .ll-cards.list-layout .ll-enter {
+    grid-template-columns: 130px 210px 1fr 60px;
+    gap: 10px;
+  }
+}
+@media (max-width: 1320px) {
+  .pay-search kbd {
+    display: none;
+  }
+}
+.ll-frame .ll-cards.list-layout .ll-star {
+  top: 50%;
+  margin-top: -14px;
+}
+.ll-frame .ll-cards.list-layout .ll-enter {
+  min-height: 54px;
+  padding-block: 8px;
+}
+@media (max-height: 800px) {
+  .ll-frame .ll-cards.list-layout .ll-enter {
+    min-height: 44px;
+    padding-block: 5px;
+  }
+  .ll-cards.list-layout .ll-symbol {
+    height: 28px;
+    width: 28px;
+  }
+  .ll-cards.list-layout .ll-symbol svg {
+    width: 17px;
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "companies": [
+    {
+      "display_name": "MAHINDRA & MAHINDRA RUDRAPUR (W)",
+      "certificate_name": "Mahindra & Mahindra Rudrapur"
+    },
+    {
+      "display_name": "TDK INDIA PRIVATE LIMITED NASHIK (W)",
+      "certificate_name": "TDK India Private Limited Nashik"
+    },
+    {
+      "display_name": "TDK WEST BANGOL",
+      "certificate_name": "TDK"
+    }
+  ]
+}

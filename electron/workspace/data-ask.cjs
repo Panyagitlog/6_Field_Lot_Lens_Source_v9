@@ -1,0 +1,59 @@
+"use strict";
+// Ask Your Data. A question becomes a plan; only the engine calculates. The free AI may write the plan, never a number.
+const { norm, head, similar, byId, parseNumber } = require("./data-mean.cjs");
+const has = (q, ...w) => w.some((x) => (" " + q + " ").includes(" " + x + " "));
+const HOW = { average: ["average", "avg", "mean", "औसत", "सरासरी"], sum: ["sum", "total", "add up", "कुल", "एकूण"], max: ["highest", "maximum", "max", "largest", "biggest", "सबसे ज्यादा", "सर्वाधिक"], min: ["lowest", "minimum", "min", "smallest", "least", "सबसे कम"], median: ["median"], distinct: ["how many different", "distinct", "unique", "different"], count: ["how many", "count", "number of", "kitne", "kitni", "कितने", "कितनी", "किती"] };
+const BY = ["by", "per", "each", "every", "wise", "for each", "in each", "which", "प्रति", "हर", "नुसार"];
+/** Columns named in the question, with their place. The longest match wins. */
+function columns(q, cols) {
+  const w = q.split(" "), found = [];
+  for (const c of cols) { if (c.role === "empty") continue; const forms = new Set([norm(c.name), head(c.name), ...(c.concept ? byId[c.concept].words.filter((x) => x.length > 3 && cols.filter((y) => y.concept === c.concept).length === 1) : [])]); let best = null;
+    for (const f of forms) { const n = f.split(" ").length; if (!f) continue; for (let i = 0; i + n <= w.length; i++) { const t = w.slice(i, i + n).join(" "), one = t.replace(/(ies|es|s)$/, (m) => (m === "ies" ? "y" : "")), s = t === f || head(t) === f ? 1 : one === f || one === f.replace(/(e|s)$/, "") ? 0.98 : f.length > 4 ? similar(t, f) : 0; if (s > 0.92 && (!best || s * f.length > best.s)) best = { c, at: i, n, s: s * f.length }; } }
+    if (best) found.push(best); }
+  found.sort((a, b) => b.s - a.s); const used = new Set(), out = []; for (const f of found) { const at = Array.from({ length: f.n }, (_, i) => f.at + i); if (at.some((x) => used.has(x))) continue; at.forEach((x) => used.add(x)); out.push(f); } return out.sort((a, b) => a.at - b.at);
+}
+/** cols: the profile. values: {column: [values]} of category columns. Null when the question has no clear meaning. */
+function plan(question, cols, values = {}) {
+  const raw = String(question), q = norm(raw), found = columns(q, cols), names = found.map((f) => f.c), used = new Set(), filters = [];
+  for (const [col, list] of Object.entries(values)) for (const v of [...list].sort((a, b) => b.length - a.length)) { const n = norm(v); if (n.length > 1 && has(q, n) && !names.some((c) => norm(c.name) === n) && !filters.some((f) => f.col === col)) { filters.push({ col, is: "is", value: v }); break; } }
+  const money = names.filter((c) => c.role === "measure"), cats = names.filter((c) => ["category", "name", "id", "text"].includes(c.role)), dates = names.filter((c) => c.role === "date");
+  const m = /(?:more than|greater than|over|above|bigger than|से ज्यादा|पेक्षा जास्त|>)\s*(?:₹|rs\.?)?\s*([\d,.]+)|(?:less than|below|under|smaller than|से कम|पेक्षा कमी|<)\s*(?:₹|rs\.?)?\s*([\d,.]+)/i.exec(raw), n = m && parseNumber((m[1] || m[2]).replace(/[.,]+$/, "")); if (n !== null && n !== undefined && m) { const c = money[0] || (cols.filter((x) => x.role === "measure").length === 1 ? cols.find((x) => x.role === "measure") : null); if (!c) return null; filters.push({ col: c.name, is: m[1] ? "more" : "less", value: String(n) }); used.add("limit"); }
+  if (has(q, "duplicate", "duplicates", "repeated", "twice", "डुप्लिकेट")) return { kind: "duplicates", cols: cats.length ? cats.map((c) => c.name) : [] };
+  const top = /\b(?:top|first|bottom|last)\s+(\d{1,3})\b/.exec(q), missing = has(q, "missing", "empty", "blank", "not filled", "gaps", "खाली", "रिकामे", "without") || found.some((f) => f.at > 0 && q.split(" ")[f.at - 1] === "no" && f.n >= 1), show = has(q, "show", "list", "find", "display", "give me", "who", "दिखाओ", "दाखवा");
+  if (missing) { const c = names.find((x) => !filters.some((f) => f.col === x.name)); if (!c) return { kind: "missing" }; return { kind: show ? "rows" : "value", how: "count", filters: [...filters, { col: c.name, is: "empty" }] }; }
+  const word = (h) => HOW[h].some((x) => has(q, x)); let how = ["average", "median", "sum", "max", "min", "distinct", "count"].find(word) || ""; if (how === "distinct" && !cats.length && !dates.length) how = "count";
+  const grain = has(q, "year", "yearly", "years", "वर्ष") ? "year" : has(q, "day", "daily", "date wise", "datewise") ? "day" : has(q, "month", "monthly", "months", "महीने", "महिन्यानुसार", "trend", "over time") ? "month" : "";
+  const each = BY.some((x) => has(q, x)) || !!top, free = cats.filter((c) => !filters.some((f) => f.col === c.name)), measure = money.find((c) => !used.has(c.name));
+  if (grain) { const d = dates[0] || cols.filter((c) => c.role === "date" && c.concept !== "birth")[0]; if (d) return { kind: "chart", type: "line", by: d.name, grain, how: measure ? (how && how !== "count" && how !== "distinct" ? how : "sum") : "count", of: measure?.name, filters }; }
+  if ((how === "max" || how === "min") && free.length && (each || has(q, "most", "has", "have"))) return { kind: "chart", type: "bar", by: free[0].name, how: measure ? "sum" : "count", of: measure?.name, up: how === "min", top: top ? Math.min(50, +top[1]) : 10, filters, focus: true };
+  if (has(q, "most") && free.length && !measure) return { kind: "chart", type: "bar", by: free[0].name, how: "count", top: 10, filters, focus: true };
+  if (each && free.length) return { kind: "chart", type: free[1] ? "table" : "bar", by: free[0].name, split: free[1]?.name, how: measure ? (["average", "median", "sum", "max", "min"].includes(how) ? how : "sum") : "count", of: measure?.name, up: /\b(bottom|last)\b/.test(top?.[0] || ""), top: top ? Math.min(50, +top[1]) : 15, filters };
+  if (how === "distinct" && (free[0] || dates[0])) return { kind: "value", how: "distinct", of: (free[0] || dates[0]).name, filters };
+  if (how && how !== "count" && measure) return { kind: "value", how, of: measure.name, filters };
+  if (how === "count" && free.length && !filters.length && !/\b(record|row|entries)/.test(q) && free[0].role === "category") return { kind: "value", how: "distinct", of: free[0].name, filters };
+  if (how === "count" || (how === "sum" && !measure)) return names.length || filters.length || /\b(records?|rows?|entries|students?|employees?|people|names?|total)\b/.test(q) ? { kind: "value", how: "count", filters } : null;
+  if (filters.length && (show || used.has("limit"))) return { kind: "rows", filters };
+  if (free.length === 1 && !measure && free[0].role === "category") return { kind: "chart", type: "bar", by: free[0].name, how: "count", top: 15, filters };
+  if (measure && free.length) return { kind: "chart", type: "bar", by: free[0].name, how: "average", of: measure.name, top: 15, filters };
+  return filters.length ? { kind: "rows", filters } : null;
+}
+/** What the AI receives: names and types of the columns and a few category words. No rows, no private values. */
+function request(question, cols, values) {
+  const names = cols.filter((c) => c.role !== "empty").map((c) => c.name).slice(0, 60), col = { enum: [...names, "none"] };
+  return { limit: 420, system: "You turn a question about a table into a calculation plan. Never answer the question and never invent a number. Use only the given column names. kind: value = one number, chart = one result for each group, rows = a list of records, duplicates = repeated records, missing = empty cells, unclear = the question cannot be answered from this table. Use \"none\" for a column that is not needed. filters keep only some rows. The question may be in English, Hindi, Marathi or a mixture.",
+    user: "Columns:\n" + cols.filter((c) => names.includes(c.name)).map((c) => `- ${c.name} (${c.role === "measure" ? "amount" : c.role === "date" ? "date" : c.role === "category" ? "group" + (values[c.name]?.length ? ": " + values[c.name].slice(0, 12).join(", ") : "") : c.role})`).join("\n") + "\n\nQuestion: " + String(question).slice(0, 500),
+    schema: { type: "object", properties: { kind: { enum: ["value", "chart", "rows", "duplicates", "missing", "unclear"] }, calculate: { enum: ["count", "sum", "average", "median", "min", "max", "distinct"] }, amount_column: col, group_column: col, second_group_column: col, time_step: { enum: ["none", "day", "month", "year"] }, order: { enum: ["largest_first", "smallest_first"] }, filters: { type: "array", maxItems: 3, items: { type: "object", properties: { column: { enum: names }, condition: { enum: ["is", "not", "has", "more", "less", "from", "to", "empty", "filled"] }, value: { type: "string" } } } } } } };
+}
+/** A small AI sometimes adds a condition or a second column that nobody asked for. Those are left out. */
+const EMPTY = /^\s*(none|null|nan|all|any|n\/?a|unknown|undefined|\*)?\s*$/i, NOT = /\b(not|no|except|without|other than|exclud\w*|nahi|nahin|sodun|shivay)\b|नहीं|नाही|सोडून|छोड़/i, BOTH = /\b(and|by .* by|each|per|vs|versus|aur|aani|ani)\b|और|आणि/i;
+function fromAi(a, cols, question = "") {
+  const c = (n) => (n && n !== "none" ? cols.find((x) => x.name === n) : undefined), of = c(a.amount_column), by = c(a.group_column), split = BOTH.test(question) ? c(a.second_group_column) : undefined, filters = (a.filters || []).filter((f) => c(f.column) && (["empty", "filled"].includes(f.condition) || !EMPTY.test(String(f.value ?? ""))) && (!["not", "lacks"].includes(f.condition) || NOT.test(question))).map((f) => ({ col: f.column, is: f.condition, value: String(f.value ?? "") }));
+  if (a.kind === "unclear") return null; if (a.kind === "missing") return by || of ? { kind: "value", how: "count", filters: [...filters, { col: (by || of).name, is: "empty" }] } : { kind: "missing" }; if (a.kind === "duplicates") return { kind: "duplicates", cols: by ? [by.name] : [] }; if (a.kind === "rows") return { kind: "rows", filters };
+  let how = a.calculate; if (how !== "count" && how !== "distinct" && of?.role !== "measure") how = "count"; if (how === "distinct" && !of && !by) how = "count";
+  if (a.kind === "chart" && by) return by.role === "date" ? { kind: "chart", type: "line", by: by.name, grain: a.time_step === "none" ? "month" : a.time_step, how, of: of?.name, filters } : { kind: "chart", type: split && split !== by ? "table" : "bar", by: by.name, split: split && split !== by ? split.name : undefined, how, of: of?.name, up: a.order === "smallest_first", top: 15, filters };
+  return { kind: "value", how, of: how === "distinct" ? (of || by).name : how === "count" ? undefined : of.name, filters };
+}
+const WORD = { count: "Number of records", sum: "Total", average: "Average", median: "Middle value", min: "Lowest", max: "Highest", distinct: "Different values" }, COND = { is: "is", not: "is not", has: "contains", lacks: "does not contain", starts: "starts with", more: "is more than", less: "is less than", from: "is at least", to: "is at most", empty: "is empty", filled: "is filled", month: "is in", in: "is one of", between: "is between" };
+/** The calculation in words, so an employee can check that the question was understood. */
+const words = (p) => { const f = (p.filters || []).map((x) => `${x.col} ${COND[x.is]}${["empty", "filled"].includes(x.is) ? "" : " " + (Array.isArray(x.value) ? x.value.slice(0, 2).join(" and ") : x.value)}`).join(" and "); if (p.kind === "duplicates") return "Records that are repeated" + (p.cols.length ? ", compared by " + p.cols.join(" and ") : ", compared by all columns"); if (p.kind === "missing") return "Empty cells in every column"; if (p.kind === "rows") return "Records where " + (f || "nothing is filtered"); return WORD[p.how] + (p.of ? (p.how === "distinct" ? " of " : " ") + p.of : "") + (p.by ? " by " + p.by + (p.grain ? ", for each " + p.grain : "") + (p.split ? " and " + p.split : "") : "") + (f ? ", where " + f : ""); };
+module.exports = { plan, request, fromAi, words, columns };

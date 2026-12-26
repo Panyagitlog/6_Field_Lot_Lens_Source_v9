@@ -1,0 +1,49 @@
+import React, { useLayoutEffect, useRef, useState } from "react";
+/** Charts of DataLens. Every mark can be opened to see its records. Colours were checked for colour blindness in both themes. */
+export const num = (x) => (x === null || x === undefined ? "" : typeof x === "number" ? x.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : String(x));
+export const day = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(x) ? x.split("-").reverse().join("-") : /^\d{4}-\d{2}$/.test(x) ? new Date(x + "-02").toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : x);
+const brief = (v) => (Math.abs(v) >= 1e7 ? +(v / 1e7).toFixed(1) + " Cr" : Math.abs(v) >= 1e5 ? +(v / 1e5).toFixed(1) + " L" : Math.abs(v) >= 1e4 ? +(v / 1e3).toFixed(1) + " K" : num(v));
+function ticks(max, min) { const s = max - min || 1, m = 10 ** Math.floor(Math.log10(s / 4)), st = [1, 2, 2.5, 5, 10].map((x) => x * m).find((x) => s / x <= 4.5), out = []; for (let v = Math.floor(min / st) * st; v < max + st * 0.999; v += st) out.push(+v.toPrecision(12)); return out; }
+function useWidth() { const ref = useRef(null), [w, set] = useState(560); useLayoutEffect(() => { const o = new window.ResizeObserver(([e]) => set(Math.max(240, e.contentRect.width))); o.observe(ref.current); return () => o.disconnect(); }, []); return [ref, w]; }
+const Tip = ({ at, w, children }) => at && <div className="dl-tip" role="status" style={{ left: Math.min(Math.max(at[0], 70), w - 70), top: at[1] }}>{children}</div>;
+export function Bars({ rows, other, open, label }) {
+  const top = Math.max(0, ...rows.map((r) => Math.abs(r[1] || 0))) || 1;
+  return <ul className="dl-bars" aria-label={label}>{rows.map((r) => <li key={r[0] + r[2]}><button disabled={!open} title={open ? "Show these records" : undefined} onClick={() => open(r)}><span title={r[0]}>{day(r[0])}</span><i><b className={r[1] < 0 ? "minus" : ""} style={{ width: `max(2px, ${(Math.abs(r[1] || 0) / top) * 100}%)` }} /></i><em>{num(r[1]) || "No value"}</em></button></li>)}{other && <li className="dl-rest">{num(other[0])} more groups: {num(other[1])}</li>}</ul>;
+}
+export function Line({ rows, open, label }) {
+  const [ref, w] = useWidth(), [hit, set] = useState(-1), H = 190, L = 52, W = w - L - 14; if (!rows.length) return <p className="w-muted" ref={ref}>No dates to show.</p>;
+  const v = rows.map((r) => r[1] || 0), tk = ticks(Math.max(...v), Math.min(0, ...v)), lo = tk[0], hi = tk.at(-1), y = (n) => 12 + (1 - (n - lo) / (hi - lo || 1)) * (H - 12), x = (i) => L + (rows.length > 1 ? (i / (rows.length - 1)) * W : W / 2), path = rows.map((r, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v[i]).toFixed(1)).join(""), every = Math.ceil(rows.length / Math.max(2, Math.floor(W / 86))), near = (e) => { const b = e.currentTarget.getBoundingClientRect(); return Math.max(0, Math.min(rows.length - 1, Math.round(((e.clientX - b.left - L) / W) * (rows.length - 1)))); };
+  return <div className="dl-chart" ref={ref}><svg width={w} height={H + 26} role="img" tabIndex={0} aria-label={label + ". " + rows.length + " points, use the arrow keys."} onMouseMove={(e) => set(near(e))} onMouseLeave={() => set(-1)} onBlur={() => set(-1)} onClick={(e) => open?.(rows[near(e)])} onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); set((h) => Math.max(0, Math.min(rows.length - 1, h + (e.key === "ArrowRight" ? 1 : -1)))); } else if (e.key === "Enter" && hit >= 0) open?.(rows[hit]); }}>
+    {tk.map((t) => <g key={t}><path className="grid" d={`M${L} ${y(t)}h${W}`} /><text x={L - 8} y={y(t) + 4} textAnchor="end">{brief(t)}</text></g>)}
+    <path className="area" d={path + `L${x(rows.length - 1)} ${y(Math.max(lo, 0))}L${x(0)} ${y(Math.max(lo, 0))}Z`} /><path className="line" d={path} />
+    {rows.length === 1 && <circle className="dot" cx={x(0)} cy={y(v[0])} r={5} />}{rows.map((r, i) => i % every === 0 && (i + every <= rows.length || i === rows.length - 1 || rows.length - i > every / 2) && <text key={i} x={x(i)} y={H + 20} textAnchor={rows.length === 1 ? "middle" : i ? (x(i) > w - 40 ? "end" : "middle") : "start"}>{day(r[0])}</text>)}
+    {hit >= 0 && <><path className="cross" d={`M${x(hit)} 8V${H}`} /><circle className="dot" cx={x(hit)} cy={y(v[hit])} r={5} /></>}
+  </svg><Tip at={hit >= 0 && [x(hit), y(v[hit]) - 12]} w={w}><b>{num(rows[hit]?.[1]) || "No value"}</b>{day(rows[hit]?.[0] || "")}</Tip></div>;
+}
+export function Histogram({ rows, open, label }) {
+  const [ref, w] = useWidth(), [hit, set] = useState(-1), H = 180, L = 52, W = w - L - 14; if (!rows.length) return <p className="w-muted" ref={ref}>No amounts to show.</p>;
+  const tk = ticks(Math.max(...rows.map((r) => r[2])), 0), hi = tk.at(-1) || 1, y = (n) => 10 + (1 - n / hi) * (H - 10), s = W / rows.length, every = Math.ceil(rows.length / Math.max(2, Math.floor(W / 72)));
+  return <div className="dl-chart" ref={ref}><svg width={w} height={H + 26} role="img" aria-label={label} onMouseLeave={() => set(-1)}>{tk.map((t) => <g key={t}><path className="grid" d={`M${L} ${y(t)}h${W}`} /><text x={L - 8} y={y(t) + 4} textAnchor="end">{brief(t)}</text></g>)}
+    {rows.map((r, i) => { const h = y(0) - y(r[2]), bw = Math.max(1, Math.min(s - 2, 46)), q = Math.min(4, h, bw / 2), X = L + i * s + (s - bw) / 2; return <g key={i}>{r[2] > 0 && <path className={"bar" + (hit === i ? " on" : "")} d={`M${X} ${y(0)}v${-(h - q)}q0 ${-q} ${q} ${-q}h${bw - q * 2}q${q} 0 ${q} ${q}v${h - q}z`} />}<rect x={L + i * s} y={0} width={s} height={H} fill="transparent" onMouseEnter={() => set(i)} onClick={() => r[2] && open?.(r)} />{i % every === 0 && <text x={L + i * s} y={H + 20} textAnchor="start">{brief(r[0])}</text>}</g>; })}
+  </svg><Tip at={hit >= 0 && [L + (hit + 0.5) * s, y(rows[hit]?.[2] || 0) - 10]} w={w}><b>{num(rows[hit]?.[2])} records</b>{num(rows[hit]?.[0])} to {num(rows[hit]?.[1])}</Tip></div>;
+}
+/** Groups split by a second column. Up to five parts, always with a legend. */
+export function Stack({ d, open, label }) {
+  const top = Math.max(...d.totals.map((x) => x || 0), 1);
+  return <div className="dl-stack" aria-label={label}><p className="dl-legend">{d.series.map((s, i) => <span key={s.name}><i data-n={i} />{day(s.name)}</span>)}{d.moreSeries > 0 && <span><i data-n="rest" />Others</span>}</p><ul className="dl-bars">{d.x.map((x, i) => { const used = d.series.reduce((a, s) => a + (s.values[i] || 0), 0), rest = (d.totals[i] || 0) - used; return <li key={x}><div><span title={x}>{day(x)}</span><i>{d.series.map((s, k) => s.values[i] > 0 && <button key={s.name} data-n={k} title={`${day(x)}, ${day(s.name)}: ${num(s.values[i])}`} aria-label={`${x}, ${s.name}: ${num(s.values[i])}`} style={{ width: (s.values[i] / top) * 100 + "%" }} onClick={() => open?.(x, s.name)} />)}{rest > 1e-9 && <button data-n="rest" disabled title={"Others: " + num(rest)} aria-label={"Others: " + num(rest)} style={{ width: (rest / top) * 100 + "%" }} />}</i><em>{num(d.totals[i])}</em></div></li>; })}</ul>{d.more > 0 && <p className="dl-rest">{num(d.more)} more groups are not shown.</p>}</div>;
+}
+export function Pivot({ d, by, split, open, label }) {
+  const max = Math.max(...d.series.flatMap((s) => s.values.map((v) => v || 0)), 0) || 1;
+  return <div className="w-table dl-pivot"><table aria-label={label}><thead><tr><th>{by}</th>{d.series.map((s) => <th key={s.name} className="n">{day(s.name)}</th>)}<th className="n">{split ? "All" : "Value"}</th></tr></thead><tbody>{d.x.map((x, i) => <tr key={x}><th>{day(x)}</th>{d.series.map((s) => <td key={s.name} className="n" style={{ "--heat": s.values[i] > 0 ? (s.values[i] / max) * 34 + "%" : "0%" }}>{s.values[i] === null ? "" : <button onClick={() => open?.(x, s.name)}>{num(s.values[i])}</button>}</td>)}<td className="n"><button onClick={() => open?.(x)}>{num(d.totals[i])}</button></td></tr>)}</tbody><tfoot><tr><th>All</th>{d.columns.map((c, i) => <td className="n" key={i}>{num(c)}</td>)}<td className="n">{num(d.all)}</td></tr></tfoot></table>{(d.more > 0 || d.moreSeries > 0) && <p className="dl-rest">{d.more > 0 && num(d.more) + " more rows. "}{d.moreSeries > 0 && num(d.moreSeries) + " more columns."} The totals contain all records.</p>}</div>;
+}
+/** One chart of a dashboard or an answer. `open` receives the filters behind the mark that was clicked. */
+export function Chart({ spec: s, data: d, open }) {
+  const base = s.filters || [], pick = (more) => open?.({ filters: [...base, ...more] }), one = (col, v, empty) => (empty || v === "Empty" ? { col, is: "empty" } : /^\d{4}(-\d{2}){0,2}$/.test(v) && s.grain ? { col, is: "month", value: v } : { col, is: "is", value: v }), label = s.title || "Chart";
+  if (s.type === "number") return <button className="dl-kpi" onClick={() => pick([])}><b>{num(d.value) || "No value"}</b></button>;
+  if (s.type === "histogram") return <Histogram rows={d.rows} label={label} open={open && ((r) => pick([{ col: s.of, is: "between", value: [r[0], r[1], r[0] === r[1]] }]))} />;
+  if (s.type === "table") return <Pivot d={d} by={s.by} split={s.split} label={label} open={open && ((x, y) => pick([one(s.by, x), ...(y ? [one(s.split, y)] : [])]))} />;
+  if (s.type === "line") return <><Line rows={d.rows} label={label} open={open && ((r) => pick([one(s.by, r[0])]))} />{d.empty > 0 && <p className="dl-rest">{num(d.empty)} records have no date.</p>}</>;
+  // Parts of a whole can be stacked only for counts and sums. Averages next to each other are a table.
+  if (s.split) return s.how === "count" || s.how === "sum" || !s.how ? <Stack d={d} label={label} open={open && ((x, y) => pick([one(s.by, x), one(s.split, y)]))} /> : <Pivot d={d} by={s.by} split={s.split} label={label} open={open && ((x, y) => pick([one(s.by, x), ...(y ? [one(s.split, y)] : [])]))} />;
+  return <Bars rows={d.rows} other={d.other} label={label} open={open && ((r) => pick([one(s.by, r[0], r[2])]))} />;
+}

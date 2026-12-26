@@ -1,0 +1,1 @@
+eng-fast.traineddata comes from https://github.com/tesseract-ocr/tessdata_fast (Apache License 2.0).

@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+const root=path.resolve(import.meta.dirname,'..');
+const {discover}=require(path.join(root,'electron/tools.cjs'));
+const {diagnose}=require(path.join(root,'electron/ojt/verify.cjs'));
+const result=await diagnose(discover());
+console.log('\nOJT LOT Lens - diagnostics\n');
+for(const tool of result.tools)console.log(`${tool.ok?'[OK] ':'[MISSING]'} ${tool.name} : ${tool.ok?tool.version:tool.error}`);
+console.log(`Original OJT template: ${fs.existsSync(path.join(root,'electron/ojt/resources/template.pdf'))?'PRESENT':'MISSING'}`);
+console.log(`Sample Excel: ${fs.existsSync(path.join(root,'OJT_Studio_Test_Input.xlsx'))?'PRESENT':'MISSING'}`);
+console.log(result.ready?'\nOCR tools ready.':'\nMissing OCR tools: run npm run repair:ocr');
+process.exitCode=result.ready?0:2;

@@ -1,0 +1,110 @@
+/*
+ * Exam Tracker in the 6 Field Lot Lens design. Loaded after style.css: the colours, type and surfaces of the Lot Lens
+ * workspace (src/studio/tokens.css) replace Exam Tracker's navy theme. Light and dark follow Lot Lens.
+ * Mint (#AAFFAA) is the fill of the main action; in the light theme text and icons use the dark green #17692F.
+ */
+:root {
+  --bg: #f8fafc; --card: #ffffff; --ink: #17212b; --soft: #5b6a80; --line: #e2e8f0; --edge: #d6dee8; --head: #f1f5f9; --hover: #f1f5f9;
+  --pick: #e9fbe9; --blue: #295ab6; --teal: #17692f; --teal2: #125726; --mint: #2fae63; --gold: #aaffaa; --band: #ffffff; --band2: #f1f5f9;
+  --cta: #aaffaa; --cta-edge: #6fc97b; --on: #0b2410; --shadow: 0 1px 2px #17212b0a, 0 10px 28px -14px #17212b24;
+  --c-done: #2fae63; --c-review: #4c8fdb;
+}
+[data-theme=dark], [data-theme=dark] .live {
+  --bg: #0d1117; --card: #161e27; --ink: #f1f5f9; --soft: #94a3b8; --line: #29323d; --edge: #374250; --head: #1c2530; --hover: #1c2530;
+  --pick: #1d3a25; --blue: #93b8f5; --teal: #aaffaa; --teal2: #c8ffc8; --mint: #6ee7a0; --gold: #aaffaa; --band: #161e27; --band2: #1c2530;
+  --cta: #aaffaa; --cta-edge: #aaffaa; --on: #0b2410; --shadow: 0 12px 32px #00000059;
+  --c-done: #6ee7a0; --c-review: #93b8f5;
+}
+/* The live screen follows the theme instead of always being dark. */
+:root:not([data-theme=dark]) .live {
+  --bg: #f8fafc; --card: #ffffff; --ink: #17212b; --soft: #5b6a80; --line: #e2e8f0; --edge: #d6dee8; --head: #f1f5f9; --hover: #f1f5f9;
+  --pick: #e9fbe9; --mint: #2fae63; --c-done: #2fae63; --c-review: #4c8fdb; --c-missing: #d6dee8; --c-absent: #94a3b8;
+  --done: #dcf7e4; --done-t: #15703a; --review: #dde9fb; --review-t: #1f4f9c; --missing: #fde5e2; --missing-t: #9c2b1e; --dup: #fdf0cf; --dup-t: #7a4d00; --idle: #eef2f6; --idle-t: #3c4f61;
+}
+body { font-family: 'Inter Variable', 'Segoe UI', sans-serif; background: var(--bg); color: var(--ink); }
+h1, h2, .big, .brand b, .excard h3, .ring b, .progress dd, .first li::before, .drop { font-family: 'Inter Variable', 'Segoe UI', sans-serif !important; letter-spacing: -0.015em; }
+
+/* Top bar: a white Lot Lens tab strip with the mint underline, not a navy band. */
+.bar1 { background: var(--card); color: var(--soft); border-bottom: 1px solid var(--line); height: 52px; }
+.brand { color: var(--ink); }
+.nav button { color: var(--soft); }
+.nav button:hover, .nav button.on { color: var(--ink); }
+.nav button::after { background: var(--teal); }
+.pill.new { border-color: var(--cta-edge); color: var(--teal); }
+
+/* Buttons: mint fill for the main action, quiet outline for the rest (as in Lot Lens). */
+.btn { border-radius: 9px; border-color: var(--line); background: var(--card); color: var(--ink); }
+.btn:hover:not(:disabled) { background: var(--hover); }
+.btn.main, .btn.gold, .seg button[aria-pressed=true] { background: var(--cta); border-color: var(--cta-edge); color: var(--on); }
+.btn.main:hover:not(:disabled), .btn.gold:hover:not(:disabled) { background: #8df08f; }
+.btn.danger { background: #e5484d; border-color: #e5484d; color: #fff; }
+
+/* Hero and exam header: a calm panel with a mint wash. */
+.hero, .examhead { background: linear-gradient(115deg, var(--card) 35%, color-mix(in srgb, var(--cta) 22%, var(--card))); color: var(--ink); border-bottom: 1px solid var(--line); }
+.hero .big { color: var(--ink); }
+.hero .track, .reading .track { background: var(--head); }
+.hero .btn:not(.gold), .examhead .btn:not(.main):not(.gold) { background: var(--card); border-color: var(--line); color: var(--ink); }
+.goback { border-color: var(--line); color: var(--ink); }
+.goback:hover { background: var(--hover); }
+.reading { background: color-mix(in srgb, var(--card) 70%, transparent); border: 1px solid var(--line); }
+.tabs button:hover { color: var(--ink); background: var(--hover); }
+.tabs b.hot, .tabs button[aria-selected=true] b.hot, .first li::before { background: var(--cta); color: var(--on); }
+
+/* Live screen surfaces. */
+.live { background: var(--bg); }
+.found { background: var(--card); border-color: var(--line); box-shadow: var(--shadow); }
+.switch button[aria-pressed=true] { background: var(--cta); color: var(--on); }
+.panel { box-shadow: var(--shadow); border: 1px solid var(--line); }
+.panel header p b, .now b { color: var(--ink); }
+.wafoot button:hover { color: var(--ink); }
+.bars { border-bottom-color: var(--line); }
+
+/* Messages appear like Lot Lens toasts. */
+.note { background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.note.bad { border-color: #e5484d; }
+.hero p, .examhead p { color: var(--soft); }
+/* Light or dark is chosen in Lot Lens (top bar), so Exam Tracker's own switch is hidden. */
+.bar1 button.round[aria-label^="Use "] { display: none; }
+
+/* ---------- Live screen: Lot Lens cards instead of the navy board ----------
+   style.css fixes navy backgrounds and near-white text there; these follow the theme so text stays readable. */
+.live { --wash: color-mix(in srgb, var(--cta) 18%, var(--card)); --wash2: color-mix(in srgb, var(--blue) 10%, var(--card)); }
+.live .kpi { background: var(--card); border-color: var(--line); color: var(--ink); box-shadow: var(--shadow); }
+.live .kpi small { color: var(--soft); }
+.live .kpi svg { color: var(--k, var(--soft)); }
+.live .kpi.done { --k: var(--c-done); background: var(--wash); border-color: var(--cta-edge); }
+.live .kpi.missing { --k: #e5484d; }
+.live .kpi.review { --k: var(--c-review); }
+.live .kpi.duplicate { --k: #d99a0b; }
+.live button.kpi:hover, .live .kpi.on { border-color: var(--k); }
+
+.live .latest { background: linear-gradient(105deg, var(--wash2), var(--card) 75%); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--ink); }
+.live .latest.done { background: linear-gradient(105deg, var(--wash), var(--card) 75%); border-color: var(--cta-edge); }
+.live .latest h2, .live .latest dd { color: var(--ink); }
+.live .latest dt, .live .latest small, .live .latest p.row span:last-child { color: var(--soft); }
+.live .latest .ghost { background: var(--card); border: 1px solid var(--edge); color: var(--ink); }
+.live .latest .ghost:hover, .live .ghost:hover { background: var(--hover); border-color: var(--cta-edge); }
+.live .phone { border-color: var(--edge); }
+.live .queueing { color: var(--teal); }
+
+.live .found { background: var(--card); border-color: var(--line); }
+.live .found button:hover, .live .found button:focus-visible, .live .feed li button:hover { background: var(--hover); }
+.live .finder input::placeholder { color: var(--soft); }
+.live .switch b { background: var(--cta); color: var(--on); }
+.live .panel h3 svg { color: var(--soft); }
+.live .now b, .live .wafoot button:hover { color: var(--ink); }
+.live .now.ok > svg { color: var(--c-done); }
+.live .now.no { color: #b45309; }
+.live .gbar textarea, .live .wabox { background: var(--head); }
+.live .chips > span.on { background: var(--pick); border-color: var(--cta-edge); color: var(--ink); }
+.live .chips .add { border-color: var(--edge); }
+
+/* Exam hall desks and charts in the Lot Lens colours. */
+.live i.missing, .live .cos div { background: var(--c-missing, #d6dee8); }
+.live i.done, .live .bars i, .live .cos div i { background: var(--c-done); }
+.live i.review { background: var(--c-review); }
+.live i.absent { background: var(--c-absent, #94a3b8); }
+.live .desks i:hover { outline-color: var(--ink); }
+.live .bars { border-bottom-color: var(--line); }
+.live .bars span:hover i { background: var(--mint); }
+[data-theme=dark] .live { --c-missing: #2b3644; --c-absent: #5b6a80; }

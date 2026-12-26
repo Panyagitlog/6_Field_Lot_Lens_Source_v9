@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; frame-src blob:; object-src blob:; script-src 'self'; style-src 'self'">
+  <title>OJT LOT Lens · DMCFS</title>
+  <link rel="stylesheet" href="../fonts/display.css"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark"><span data-icon="layers"></span></span>
+      <div><strong>OJT LOT Lens</strong><small>DMCFS · DOCUMENT INTELLIGENCE</small></div>
+    </div>
+    <p class="nav-label">WORKSPACES</p>
+    <nav aria-label="Primary navigation">
+      <a class="nav-item active" href="#workspace"><span data-icon="file-spreadsheet"></span> Generate OJT PDFs</a>
+      <a class="nav-item" href="#monitor"><span data-icon="scan-text"></span> Verify PDFs <span class="nav-caption">Recheck</span></a>
+      <a class="nav-item" href="#merge"><span data-icon="merge"></span> Merge handwritten pages</a>
+    </nav>
+    <p class="nav-label extra-space">PREFERENCES</p>
+    <div class="sidebar-control">
+      <div class="preference-title"><span data-icon="sun"></span> Appearance</div>
+      <div class="theme-switch" role="group" aria-label="Appearance">
+        <button class="theme-choice" data-theme="light" aria-label="Light theme" title="Light"><span data-icon="sun"></span></button>
+        <button class="theme-choice" data-theme="dark" aria-label="Dark theme" title="Dark"><span data-icon="moon"></span></button>
+        <button class="theme-choice" data-theme="system" aria-label="System theme" title="Follow system"><span data-icon="monitor"></span></button>
+      </div>
+    </div>
+    <div class="sidebar-bottom">
+      <div class="vendor-card"><span class="vendor-icon" data-icon="building"></span><div><strong>Developed by</strong><small>DMC Finishing School Pvt. Ltd.</small></div></div>
+      <small class="version">6 Field Lot Lens · Training</small>
+    </div>
+  </aside>
+  <main id="workspace">
+    <header class="topbar">
+      <div class="breadcrumbs"><span>Document tools</span><span>/</span><strong>OJT LOT Lens</strong></div>
+      <div class="top-right"><span class="online-pill"><span class="pulse-dot"></span> PDF workflow</span><button id="template" class="button outlined sm"><span data-icon="arrow-down-to-line"></span> Excel template</button></div>
+    </header>
+    <div class="content">
+      <div class="hero">
+        <img class="app-art" src="../art/ojt.png" alt=""><div><h1>OJT Studio</h1><p>Generate from Excel, verify every field, then merge handwritten pages safely.</p></div>
+        <div class="hero-stat"><span data-icon="shield-check"></span><div><strong>One fixed OJT format</strong><small>Original DMCFS · NSDC · Jain University template</small></div></div>
+      </div>
+      <div class="journey" aria-label="Processing workflow">
+        <div class="journey-item"><div class="journey-number">01</div><div><strong>Import</strong><small>Student workbook</small></div></div>
+        <div class="journey-separator" data-icon="arrow-right"></div>
+        <div class="journey-item"><div class="journey-number">02</div><div><strong>Generate</strong><small>1-page OJT PDFs</small></div></div>
+        <div class="journey-separator" data-icon="arrow-right"></div>
+        <div class="journey-item"><div class="journey-number">03</div><div><strong>Verify</strong><small>Embedded text + OCR</small></div></div>
+        <div class="journey-separator" data-icon="arrow-right"></div>
+        <div class="journey-item"><div class="journey-number">04</div><div><strong>Merge</strong><small>Replace handwritten page 1</small></div></div>
+      </div>
+      <div class="layout">
+        <div class="left-column">
+          <section class="panel" id="studentMaster">
+            <div class="section-top"><div><div class="section-kicker">Step 1</div><h2>Student master data</h2><p>Import an Excel workbook with the eight OJT fields.</p></div><span class="status-tag" id="inputBadge">Awaiting workbook</span></div>
+            <div class="file-row"><span class="file-image excel" data-icon="file-spreadsheet"></span><div class="file-details"><strong>Excel workbook</strong><small id="file">Choose XLSX, XLS, XLSM or CSV</small></div><button id="import" class="button primary"><span data-icon="folder-open"></span> Browse</button></div>
+            <div class="form-group"><label for="sheet">Worksheet</label><select id="sheet" disabled><option>Select a workbook first</option></select></div>
+            <p class="inline-note" id="validation">All eight student fields are optional. Invalid enrollment IDs are separated for review.</p>
+          </section>
+          <section class="panel" id="outputSection">
+            <div class="section-top"><div><div class="section-kicker">Output</div><h2>One output location</h2><p>All generated PDFs, merged files and audit reports go into this folder.</p></div><span class="status-tag good" id="folderBadge">Automatic</span></div>
+            <div class="file-row"><span class="file-image folder" data-icon="folder-open"></span><div class="file-details"><strong>Output root directory</strong><small id="dir">Loading saved output folder…</small></div><button id="folder" class="button outlined"><span data-icon="sliders-horizontal"></span> Change</button></div>
+            <div class="folder-preview"><span data-icon="files"></span><span>01_Verified_PDFs</span><span>·</span><span>02_Manual_Review</span><span>·</span><span>03_Merged_PDFs</span><span>·</span><span>04_Reports</span></div>
+          </section>
+          <section class="panel" id="monitor">
+            <div class="section-top"><div><div class="section-kicker">Steps 2 and 3</div><h2>Generate & verify PDFs</h2><p>PDF text and image OCR are checked separately. Mismatch in PDF text triggers controlled regeneration; uncertain image OCR triggers review.</p></div><span class="status-tag" id="runBadge">Ready</span></div>
+            <div class="metrics"><div class="metric good"><span data-icon="check-circle"></span><small>Verified</small><strong id="verifiedCount">0</strong></div><div class="metric warn"><span data-icon="clock"></span><small>Needs review</small><strong id="reviewCount">0</strong></div><div class="metric bad"><span data-icon="alert-circle"></span><small>Failed</small><strong id="failedCount">0</strong></div></div>
+            <div class="progress-title"><span id="status" role="status">Ready to generate</span><b id="percent">0%</b></div>
+            <progress id="progress" value="0" max="1"></progress>
+            <p id="counts" class="subtext">No batch running</p><p class="inline-note">Already generated PDFs? Import the original Excel and click <strong>Verify existing PDFs</strong>. This checks saved PDFs without rerunning the full generation batch.</p>
+            <div class="button-row"><button id="start" class="button primary" disabled><span data-icon="play"></span> Generate & verify</button><button id="recheck" class="button outlined" disabled title="Recheck saved PDFs using the imported Excel; regenerate only when PDF text differs"><span data-icon="scan-text"></span> Verify existing PDFs</button><button id="pause" class="button outlined" disabled><span data-icon="pause"></span> Pause</button><button id="resume" class="button outlined" disabled><span data-icon="refresh-cw"></span> Resume</button><button id="stop" class="button danger" disabled><span data-icon="square"></span> Stop</button></div>
+            <div class="button-row file-actions"><button id="openFolder" class="button quiet"><span data-icon="folder-open"></span> Open output</button><button id="openReport" class="button quiet"><span data-icon="file-text"></span> Open audit</button></div>
+            <details><summary>Generation activity and errors</summary><pre id="log"></pre></details>
+          </section>
+        </div>
+        <div class="right-column">
+          <section class="panel" id="previewArea">
+            <div class="section-top"><div><div class="section-kicker">Template</div><h2>Original OJT template</h2></div><span class="status-tag good"><span data-icon="shield-check"></span> Preserved</span></div>
+            <div class="document-visual"><img src="template.png" alt="Original DMCFS On the Job Training report PDF form"></div>
+            <div class="preview-foot"><span data-icon="file-check"></span> Original one-page PDF · 8 fields</div>
+            <div class="form-group"><label for="search">Find student preview</label><div class="search-box"><span data-icon="search"></span><input id="search" placeholder="Search by student or DMCFSJU code"></div></div>
+            <select id="student" aria-label="Student preview selector"></select><button id="preview" class="button outlined full-width" disabled><span data-icon="eye"></span> Preview filled PDF</button>
+          </section>
+          <section class="panel diagnostics">
+            <div class="section-top"><div><div class="section-kicker">System health</div><h2>OCR readiness</h2></div><button id="checkTools" class="button outlined sm"><span data-icon="refresh-cw"></span> Check</button></div>
+            <p class="subtext" id="toolStatus">Checking Tesseract and Poppler…</p>
+            <div class="feature-line"><span data-icon="scan-text"></span> Embedded PDF text + independent image OCR</div>
+            <p class="subtext">Install Tesseract and Poppler for OCR. Unverified files stay in manual review.</p>
+          </section>
+        </div>
+      </div>
+      <section class="panel merge-panel" id="merge">
+        <div class="merge-heading"><div><div class="section-kicker">Step 4</div><h2>Merge handwritten pages</h2><p>Match DMCFSJU codes, then replace <strong>only page 1 of the handwritten PDF.</strong> All other handwritten pages stay unchanged.</p></div><span class="status-tag" id="mergeBadge">Ready</span></div>
+        <div class="merge-sources">
+          <div class="source-card"><div class="source-icon"><span data-icon="file-check"></span></div><small class="section-kicker">Source A, automatic</small><h3>Generated OJT PDFs</h3><p>Uses the output root selected above, including verified PDFs and files needing review.</p><div id="mergeGenerated" class="source-path">Loading...</div><div class="source-actions"><button id="resetGenerated" class="button quiet sm"><span data-icon="rotate-ccw"></span> Use default</button><button id="pickGenerated" class="button outlined sm">Other folder</button></div></div>
+          <div class="source-card"><div class="source-icon"><span data-icon="files"></span></div><small class="section-kicker">Source B, required</small><h3>Handwritten PDFs</h3><p>PDF filenames should contain the corresponding DMCFSJU enrollment code.</p><div id="mergeHandwritten" class="source-path">No handwritten folder selected</div><div class="source-actions"><button id="pickHandwritten" class="button primary sm"><span data-icon="folder-open"></span> Choose folder</button></div></div>
+          <div class="source-card accent-card"><div class="source-icon"><span data-icon="merge"></span></div><small class="section-kicker">Destination, shared</small><h3>Same output location</h3><p>No second output picker. Merged documents and the audit are saved into the same root.</p><div id="mergeOutput" class="source-path">Loading...</div><div class="source-actions"><span class="small-hint"><span data-icon="check-circle"></span> Same page count in and out</span></div></div>
+        </div>
+        <div class="verification-note"><span data-icon="info"></span><div><strong>All merged files go to one folder</strong><p>Files are matched by enrollment code and saved in <code>03_Merged_PDFs</code>. Signatures and seals are not checked. A file is blocked only when its handwritten page 1 clearly shows a different enrollment number.</p></div></div>
+        <div class="button-row merge-actions"><button id="mergeScan" class="button outlined"><span data-icon="search"></span> Scan & match files</button><button id="mergeStart" class="button primary" disabled><span data-icon="merge"></span> Merge matched PDFs</button><button id="mergeStop" class="button danger" disabled><span data-icon="square"></span> Stop</button><button id="mergeOpen" class="button quiet"><span data-icon="folder-open"></span> Open output</button><button id="mergeReport" class="button quiet"><span data-icon="file-text"></span> Audit</button></div>
+        <p class="subtext" id="mergeSummary">Choose a handwritten PDF folder and scan files to preview matches.</p>
+        <div class="progress-title"><span id="mergeStatus" role="status">Not started</span><b id="mergePct">0%</b></div><progress id="mergeProgress" max="1" value="0"></progress>
+        <div class="result-table"><table><thead><tr><th>Enrollment ID</th><th>Generated PDF</th><th>Matching status</th><th>Explanation</th></tr></thead><tbody id="mergeRows"><tr><td colspan="4">No files scanned yet</td></tr></tbody></table></div>
+        <details><summary>Merge and inspection activity</summary><pre id="mergeLog"></pre></details>
+      </section>
+      <footer><span>OJT LOT Lens v4.2</span><span>Developed by <strong>DMC Finishing School Pvt. Ltd.</strong></span></footer>
+    </div>
+  </main>
+</div>
+<dialog id="modal"><div class="modal-header"><h2>Generated PDF preview</h2><button id="close" class="button outlined">Close</button></div><iframe id="pdf" title="Actual PDF preview"></iframe></dialog>
+<script src="icons.js"></script><script src="app.js"></script>
+</body>
+</html>

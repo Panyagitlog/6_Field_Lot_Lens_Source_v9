@@ -1,0 +1,95 @@
+appId: com.dmcfs.desktop
+productName: 6 Field Lot Lens
+copyright: Developed by Pranav Phalke
+directories:
+  output: release
+  buildResources: build
+asar: true
+# Native libraries, WebAssembly and the scripts that run in their own process are real files on disk.
+asarUnpack:
+  - "**/*.node"
+  - "node_modules/{sharp,@img,@napi-rs}/**/*"
+  - "node_modules/{tesseract.js,tesseract.js-core,bmp-js,idb-keyval,is-electron,is-url,node-fetch,whatwg-url,tr46,webidl-conversions,regenerator-runtime,wasm-feature-detect,zlibjs}/**/*"
+  - "dist/ocr/lang/**/*"
+  - "node_modules/{node-llama-cpp,@node-llama-cpp}/**/*"
+  - electron/workspace/ocr-worker.cjs
+  - "node_modules/@duckdb/node-bindings-win32-x64/**/*"
+  # Vox Studio: the voice engine, the Windows keyboard bridge and the speech detector are read from real files.
+  - "node_modules/{sherpa-onnx-node,sherpa-onnx-win-x64,koffi}/**/*"
+  - "node_modules/@koromix/koffi-win32-x64/**/*"
+  - "electron/workspace/vox-data/**/*"
+npmRebuild: false
+afterPack: ./scripts/check-archive.cjs
+files:
+  - dist/**/*
+  - out/**/*
+  - electron/**/*
+  - src/features/**/*.js
+  - package.json
+  - build/icon.png
+  - modules/certi/electron/**/*
+  - modules/certi/shared/**/*
+  # DMCFS Exam Tracker: main process, matching and reading code, models and window icon. Its screens are in out/exam-tracker.
+  - modules/exam-tracker/electron/**/*
+  - modules/exam-tracker/core/**/*
+  - modules/exam-tracker/build/icon.png
+  - "!node_modules/**/{docs,coverage,examples,example,spec}/**/*"
+  - "!node_modules/pdf-lib/{es,ts3.4,dist,src}/**/*"
+  - "!node_modules/exceljs/dist/**/*"
+  # The AI engine: only the version for the processor. Sources and builds for graphics cards are not needed.
+  - "!node_modules/@node-llama-cpp/*-{cuda,cuda-ext,vulkan,metal}/**/*"
+  - "!node_modules/@node-llama-cpp/**/*sapphirerapids*"
+  - "!node_modules/@node-llama-cpp/win-arm64/**/*"
+  - "!node_modules/node-llama-cpp/llama/{gitRelease.bundle,addon,patches,profiles,toolchains,xpack,cmake}/**/*"
+  - "!node_modules/node-llama-cpp/llama/gitRelease.bundle"
+  - "!node_modules/{cmake-js,node-api-headers,node-addon-api}/{include,def,symbols,lib/cpp}/**/*"
+  # The sound converter is part of the page bundle. Voice engines for other systems are not needed.
+  - "!node_modules/{mediabunny,@mediabunny}/**/*"
+  - "!node_modules/{sherpa-onnx-linux-x64,sherpa-onnx-linux-arm64,sherpa-onnx-darwin-x64,sherpa-onnx-darwin-arm64,sherpa-onnx-win-ia32}/**/*"
+  - "!node_modules/@koromix/koffi-{linux,darwin,freebsd,openbsd}*/**/*"
+  # DataLens: only the database engine for this processor.
+  - "!node_modules/@duckdb/node-bindings-{linux,darwin}*/**/*"
+  - "!node_modules/@duckdb/node-bindings-win32-arm64/**/*"
+  - "!**/.env*"
+  # electron-builder 25 omits these transitive JS packages during its dependency scan.
+  - from: node_modules
+    to: node_modules
+    filter:
+      - "archiver-utils/**/*"
+      - "exceljs/node_modules/archiver-utils/**/*"
+      - "call-bind-apply-helpers/**/*"
+      - "es-abstract-get/**/*"
+      - "side-channel-{list,map,weakmap}/**/*"
+win:
+  target: [nsis]
+  icon: build/icon.ico
+  signAndEditExecutable: true
+nsis:
+  artifactName: Enrolment-Letter-Verifier-Setup-${version}.${ext}
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 6 Field Lot Lens
+  perMachine: false
+  deleteAppDataOnUninstall: false
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+linux:
+  executableArgs: ["--enable-sandbox"]
+  executableName: lotlens
+  target: [deb, AppImage]
+  category: Office
+  icon: build/icons
+  maintainer: DMC Finishing School Pvt. Ltd. <lotlens@localhost>
+  artifactName: LotLens-${version}-${arch}.${ext}
+  synopsis: DMCFS document verification and stipend processing
+  desktop:
+    Name: 6 Field Lot Lens
+    Terminal: "false"
+    Categories: Office;
+    StartupWMClass: lotlens
+deb:
+  compression: gz
+  packageName: lotlens
+publish: null

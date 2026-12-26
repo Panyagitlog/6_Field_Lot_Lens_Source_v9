@@ -1,0 +1,63 @@
+"use strict";
+// Connect through the same permission-checked operations as the desktop, with its real worker process.
+const { test, after } = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
+const { temp, letter } = require("./helpers.cjs"), { createService } = require("../../electron/workspace/service.cjs");
+const open = []; after(async () => { open.forEach((s) => s.reset()); await new Promise((ok) => setTimeout(ok, 300)); });
+const put = (f, b) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, b); return f; };
+const protect = { seal: (t) => Buffer.from(Buffer.from(t).toString("base64")), open: (b) => Buffer.from(b.toString(), "base64").toString() };
+async function office() { const nas = temp("onas"), ws = path.join(nas, "WILP USER 9", "DMCFS DataHub"); fs.mkdirSync(ws, { recursive: true }); put(path.join(nas, "WILP USER 1", "secret.pdf"), await letter()); return { nas, ws }; }
+function desk({ nas, ws }, id, role = "HO", extra = {}) {
+  const dir = temp("desk"); fs.writeFileSync(path.join(dir, "config.bin"), protect.seal(JSON.stringify({ nasRoot: nas, workspace: ws, restricted: ["WILP USER 1"], sharedAudit: true, ...extra })));
+  const x = { user: { id, role, name: "Employee " + id, device: "PC-" + id }, picks: [], events: [], shown: [], offline: false, asked: [], docs: temp("docs") };
+  x.s = createService({ dir, protect, identity: async () => { if (x.offline) throw Object.assign(Error("offline"), { code: x.offline }); return x.user; }, emit: (t, d) => x.events.push([t, d]), ui: { documents: x.docs, notify: (n) => x.shown.push(n), pick: async () => x.picks.shift() || [], confirm: async (q) => (x.asked.push(q), true), open: async () => "", reveal() {}, htmlPdf: async (f) => { x.html = fs.readFileSync(f, "utf8"); return Buffer.from("%PDF-"); } } });
+  open.push(x.s); x.c = (op, a) => x.s.call(op, a); x.dir = dir; x.until = async (fn, what = "condition") => { for (let i = 0; i < 300; i++) { const v = await fn(); if (v) return v; await new Promise((ok) => setTimeout(ok, 50)); } throw Error("Timed out: " + what); }; return x;
+}
+const ready = (x) => x.until(async () => { const s = await x.c("connect.state"); return s.ready && s.online && s; }, "ready");
+const pull = async (...x) => { for (let i = 0; i < 2; i++) for (const y of x) await y.c("connect.sync"); };
+
+test("two desktops exchange messages and files; every step is audited without message text", async () => {
+  const o = await office(), a = desk(o, "A"), b = desk(o, "B", "SUPER_ADMIN"); await Promise.all([ready(a), ready(b)]); await pull(a, b);
+  const f = put(path.join(a.docs, "Lot report.pdf"), await letter()); a.picks.push([f]); await a.c("pick", { kind: "any" });
+  const id = await a.c("connect.send", { conv: "team", text: "Confidential text", paths: [f] }); await pull(a, b);
+  const m = (await b.c("connect.messages", { conv: "team" })).messages[0]; assert.equal(m.id, id); assert.equal(m.files[0].name, "Lot report.pdf");
+  const got = await b.c("connect.open", { message: id, file: m.files[0].id }); assert.deepEqual(fs.readFileSync(got.path), fs.readFileSync(f)); const page = await b.c("page", { path: got.path }); assert.ok(page.data.length > 500, "the existing preview engine reads the verified copy");
+  assert.ok(b.shown.some((n) => n.body === "Shared a file" && !JSON.stringify(n).includes("Confidential"))); const saved = await b.c("connect.saveAs", { message: id, file: m.files[0].id }); assert.ok(saved.startsWith(path.join(b.docs, "Lot Lens Output")));
+  const log = JSON.stringify(await a.c("activity.mine")); assert.match(log, /Share files/); assert.ok(!log.includes("Confidential")); const act = await b.c("connect.activity", {}); assert.equal(act.on, true); assert.ok(act.rows.some((r) => r.employee === "Employee A" && r.action === "Share files" && r.ip !== undefined)); assert.deepEqual(act.broken, []);
+  const rows = await b.c("connect.activity", { employee: "A" }); assert.ok(rows.rows.length && rows.rows.every((r) => r.employeeId === "A"));
+});
+test("Connect storage and restricted paths stay closed to every other tool", async () => {
+  const o = await office(), a = desk(o, "A"); await ready(a); await a.c("connect.send", { conv: "team", text: "x" }); await a.c("connect.sync"); const raw = path.join(o.ws, "Connect");
+  assert.ok(fs.existsSync(raw)); await assert.rejects(a.c("hub.browse", { dir: raw }), { code: "RESTRICTED" }); assert.ok(!(await a.c("hub.browse", { dir: o.ws })).items.some((i) => i.name === "Connect")); await assert.rejects(a.c("open", { path: path.join(raw, "Presence") }), { code: "RESTRICTED" });
+  a.picks.push([raw]); await assert.rejects(a.c("pick", { folder: true }), { code: "RESTRICTED" }); await assert.rejects(a.c("connect.send", { conv: "team", text: "", paths: [path.join(o.nas, "WILP USER 1", "secret.pdf")] }), { code: "RESTRICTED" });
+  await assert.rejects(a.c("connect.share", { paths: [path.join(o.nas, "nothing.pdf")], conversations: ["../../x"] }), { code: "INVALID_REQUEST" }); for (const op of ["connect.activity", "connect.alerts", "connect.removals"]) await assert.rejects(a.c(op, {}), { code: "PERMISSION_REQUIRED" }); await assert.rejects(a.c("connect.report", { kind: "removals" }), { code: "PERMISSION_REQUIRED" });
+  const none = desk(o, "N", "HO", { permissions: { HO: { studio: true, connect: false } } }); await assert.rejects(none.c("connect.state"), { code: "PERMISSION_REQUIRED" }); const old = desk(o, "O", "HO", { permissions: { HO: { studio: true, hubRead: true } } }); assert.equal((await old.c("bootstrap")).permissions.connect, true, "a policy saved before this version keeps the default");
+});
+test("share from any application: folders are packed, NAS files can be references, content is stored once", async () => {
+  const o = await office(), a = desk(o, "A"), b = desk(o, "B"); await Promise.all([ready(a), ready(b)]); await pull(a, b); const g = await a.c("connect.create", { name: "Finance", members: ["B"] }); await pull(a, b);
+  const d = path.join(a.docs, "Lot 7"); put(path.join(d, "one.txt"), "1"); put(path.join(d, "sub", "two.txt"), "2"); a.picks.push([d]); await a.c("pick", { folder: true }).catch(() => {}); a.s.access.grantDir(d);
+  const sent = await a.c("connect.share", { paths: [d], conversations: ["team", g], text: "Lot files" }); assert.equal(sent.length, 2); await pull(a, b); const files = await b.c("connect.files"); assert.equal(files.length, 2); assert.equal(files[0].name, "Lot 7.zip"); assert.equal(files[0].sha, files[1].sha);
+  const n = put(path.join(o.nas, "WILP USER 2", "Master.xlsx"), "master"); await a.c("connect.share", { paths: [n], conversations: ["team"], mode: "ref" }); await pull(a, b); const ref = (await b.c("connect.files"))[0]; assert.equal(ref.mode, "ref"); assert.equal(await b.c("connect.locate", { message: ref.message, file: ref.id }), path.dirname(n)); assert.equal((await b.c("connect.open", { message: ref.message, file: ref.id })).name, "Master.xlsx");
+  const count = fs.readdirSync(path.join(o.ws, "Connect", "Attachments"), { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).length; assert.equal(count, 1);
+});
+test("reports, removal evidence and observations come from recorded data", async () => {
+  const o = await office(), a = desk(o, "A"), s = desk(o, "S", "SUPER_ADMIN", { connect: { fileMB: 100, removals: 2, changes: 30, refused: 2 } }); await Promise.all([ready(a), ready(s)]); await pull(a, s); await s.c("connect.send", { conv: "announcements", title: "=Notice", text: "Read this" }); await s.c("connect.task.add", { conv: "team", title: "Collect forms", assignee: "A", due: "2026-12-31" }); await pull(s, a);
+  const src = path.join(a.docs, "f"); for (const i of [1, 2]) put(path.join(src, i + ".txt"), "data " + i); a.s.access.grantDir(src); await a.c("hub.copy", { items: [1, 2].map((i) => ({ path: path.join(src, i + ".txt"), dest: "Workspace/" + i + ".txt" })) }); await a.until(() => a.events.some(([t]) => t === "finished"), "copy"); for (const i of [1, 2]) { await a.c("hub.remove", { path: path.join(o.ws, "Workspace", i + ".txt") }); await assert.rejects(a.c("open", { path: path.join(o.nas, "WILP USER 1", "secret.pdf") })); }
+  const rm = await s.c("connect.removals"); assert.equal(rm.length, 2); assert.equal(rm[0].employeeId, "A"); assert.match(rm[0].hash, /^[0-9a-f]{64}$/); assert.ok(rm[0].backup && fs.existsSync(path.join(o.ws, rm[0].backup)));
+  const al = await s.c("connect.alerts"); assert.ok(al.list.some((x) => x.rule === "Many removals")); assert.ok(al.list.some((x) => x.rule === "Repeated refused actions"));
+  for (const kind of ["tasks", "files", "acknowledgements", "devices", "removals", "alerts", "storage", "activity"]) assert.ok(fs.statSync(await s.c("connect.report", { kind })).size > 1000, kind);
+  const csv = fs.readFileSync(await s.c("connect.report", { kind: "acknowledgements", format: "csv" }), "utf8"); assert.match(csv, /"'=Notice".*Not acknowledged/); assert.match(csv, /Evidence source/); await s.c("connect.report", { kind: "tasks", format: "pdf" }); assert.match(s.html, /Collect forms/);
+  const log = path.join(o.ws, "Reports", "Audit", "PC-A"), f = path.join(log, fs.readdirSync(log)[0]); fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace("Remove file", "Nothing")); assert.ok((await s.c("connect.alerts")).list.some((x) => x.rule === "Audit record changed" && x.device === "PC-A")); const h = await s.c("connect.health"); assert.ok(h.space.total > 0); assert.equal(h.serverAudit, false); assert.equal(h.backup.backups, 2);
+});
+test("the session: internet loss is tolerated only for Connect, a refusal ends it, and the next employee starts clean", async () => {
+  const o = await office(), a = desk(o, "A"); await ready(a); await a.c("connect.send", { conv: "team", text: "before" }); a.offline = "OFFLINE"; await a.c("connect.send", { conv: "team", text: "no internet" }); await assert.rejects(a.c("hub.roots"), { code: "OFFLINE" }); a.offline = "DENIED"; await assert.rejects(a.c("connect.state"), { code: "DENIED" }); a.offline = "OFFLINE"; await assert.rejects(a.c("connect.state"), { code: "OFFLINE" });
+  a.offline = false; a.user = { ...a.user, id: "B", name: "Employee B" }; await ready(a); const m = (await a.c("connect.messages", { conv: "team" })).messages; assert.ok(m.every((x) => x.state !== "queued")); assert.equal((await a.c("connect.saved")).length, 0); assert.equal(fs.readdirSync(path.join(a.dir, "connect")).filter((f) => f.endsWith(".db")).length, 2);
+});
+test("links, playback, saved results and finished jobs are checked before use; other computers stay hidden", async () => {
+  const o = await office(), a = desk(o, "A"), b = desk(o, "B", "SUPER_ADMIN"); await Promise.all([ready(a), ready(b)]); await pull(a, b);
+  for (const url of ["file:///etc/passwd", "javascript:alert(1)", "https://user:pw@example.test/", "nonsense"]) await assert.rejects(a.c("connect.link", { url }), { code: "INPUT" }, url); assert.equal(a.asked.length, 0);
+  const wav = put(path.join(a.docs, "note.wav"), "RIFF-sound"), txt = put(path.join(a.docs, "note.txt"), "text"); a.picks.push([wav, txt]); await a.c("pick", { kind: "any" }); const id = await a.c("connect.send", { conv: "team", text: "", paths: [wav, txt] }); await pull(a, b);
+  const files = (await b.c("connect.messages", { conv: "team" })).messages.at(-1).files; assert.equal(Buffer.from(await b.c("connect.play", { message: id, file: files[0].id })).toString(), "RIFF-sound"); await assert.rejects(b.c("connect.play", { message: id, file: files[1].id }), { code: "INPUT" });
+  await a.c("connect.act", { id, type: "comment", text: "Only the note", file: files[1].id }); await assert.rejects(a.c("connect.act", { id, type: "comment", text: "x", file: "12345678-1234-1234-1234-123456789abc" }), { code: "INPUT" }); await pull(a, b); const lib = await b.c("connect.files"); assert.deepEqual(lib.map((f) => [f.name, f.comments.length]).sort(), [["note.txt", 1], ["note.wav", 0]]);
+  const results = require("../../electron/results.cjs"), dir = path.join(a.docs, "Results"); put(path.join(dir, "deep", "Report.xlsx"), "r"); put(path.join(o.nas, "WILP USER 1", "new.xlsx"), "hidden"); results.provide("payslip", () => [dir, path.join(o.nas, "WILP USER 1")]); const got = await a.c("connect.results", { app: "payslip" }); assert.deepEqual((got.files || got).map((f) => f.name), ["Report.xlsx"]);
+  const s1 = await a.c("connect.state"), s2 = await b.c("connect.state"); assert.ok(s1.people.find((p) => p.id === "B").devices.length === 0); assert.ok(s2.people.find((p) => p.id === "A").devices.length === 1);
+});
