@@ -96,6 +96,8 @@ module.exports = async function checkRuntime({ appOutDir, electronPlatformName }
   for (const f of required)
     if (!found.has(f))
       throw Error("Required application file missing from ASAR: " + f);
+  const extra = files.find((f) => !["build", "dist", "electron", "modules", "node_modules", "out", "package.json", "src"].includes(f.split("/")[0]));
+  if (extra) throw Error("This project file does not belong in the package: " + extra);
   if (
     files.some((p) =>
       /(^|\/)(\.env(?:\..*)?|[^/]*\.(pem|pfx|key|sqlite))$/i.test(p),

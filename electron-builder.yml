@@ -60,13 +60,10 @@ files:
       - "call-bind-apply-helpers/**/*"
       - "es-abstract-get/**/*"
       - "side-channel-{list,map,weakmap}/**/*"
-# The native libraries of the other system are left out of each package.
+# Build each package on its own system: npm installs only that system's native libraries.
+# Do not add "files" under win or linux. electron-builder 25 then copies the whole project, with .env.
 win:
   target: [nsis]
-  files:
-    - "!node_modules/sherpa-onnx-linux-x64/**/*"
-    - "!node_modules/@koromix/koffi-linux*/**/*"
-    - "!node_modules/@duckdb/node-bindings-linux*/**/*"
   icon: build/icon.ico
   signAndEditExecutable: true
 nsis:
@@ -84,10 +81,6 @@ linux:
   executableArgs: ["--enable-sandbox"]
   executableName: lotlens
   target: [deb, AppImage]
-  files:
-    - "!node_modules/sherpa-onnx-win-x64/**/*"
-    - "!node_modules/@koromix/{koffi-win32*,koffi-linux-arm64,koffi-linux-ia32,koffi-linux-loong64,koffi-linux-riscv64}/**/*"
-    - "!node_modules/@duckdb/node-bindings-win32*/**/*"
   category: Office
   icon: build/icons
   maintainer: DMC Finishing School Pvt. Ltd. <lotlens@localhost>
