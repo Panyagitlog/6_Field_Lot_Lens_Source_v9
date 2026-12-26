@@ -57,6 +57,10 @@ All applications share one desktop window. The existing standalone checks and to
 | Native code and adapters | `native/image.cpp`, `native/sheet.cpp`, `src/features/accelerate`, `electron/ojt/batch-ocr.cjs` and `electron/payroll/stream-xml.cjs` |
 | Desktop build | `electron.vite.config.mjs`, `vite.config.js`, `electron-builder.yml` and `scripts/check-archive.cjs` |
 
+## Publish a release
+
+Set the new version in `package.json` and `package-lock.json`, update `docs/RELEASE_NOTES.md`, then push a tag with the same version, such as `v8.2.3`. GitHub builds the Windows installer, the DEB and the AppImage, installs and starts them, and publishes them only if every check passes. Push to a `release/` branch first to build and check without publishing. See `.github/workflows/release.yml`.
+
 ## Build from source
 
 1. Extract to a writable source directory. Use Node 22.14+ or Node 24 with npm. The automated checks here ran under Node 24.24.0. Use Windows for signed NSIS releases and Linux for Linux packages.

@@ -1,0 +1,102 @@
+# Builds the Windows installer and the Linux packages, checks the installed applications, and publishes them.
+# A push to a release/ branch builds and checks only. A tag such as v8.2.3 also creates the GitHub release.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+    branches: ["release/**"]
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # Public client values. Every installer contains them. Never put a secret or service key here.
+  VITE_SUPABASE_URL: https://gnpsoecwffuvovqhbgfh.supabase.co
+  VITE_SUPABASE_ANON_KEY: sb_publishable_TG8uMqiZUuhUns9dbdkPww_h1Pw7R0U
+  VITE_LOTLENS_RELEASE_PUBLIC_KEY: MCowBQYDK2VwAyEAwerzS9jlhiwMfQTw0s2vv2zO5zFBF5akgku7A7gNvx0=
+  VITE_LOTLENS_PUBLISHER_THUMBPRINT: 359DC2D57C8324FF5CCD0AF84244EB85CA56632D
+defaults:
+  run:
+    shell: bash
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - name: Tag matches the application version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
+      - name: Install packages
+        run: bash scripts/ci-step.sh npm ci --no-audit --no-fund
+      - name: Build the installer
+        run: bash scripts/ci-step.sh npm run dist:win
+      - name: Install it silently
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem release/*Setup*.exe).FullName
+          $p = Start-Process $setup -ArgumentList '/S', "/D=$env:RUNNER_TEMP\lotlens" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Installer ended with $($p.ExitCode)" }
+          if (-not (Test-Path "$env:RUNNER_TEMP\lotlens\6 Field Lot Lens.exe")) { throw "The application was not installed." }
+      - name: Load every native library
+        run: bash scripts/ci-step.sh node scripts/check-packaged.cjs "$RUNNER_TEMP/lotlens/6 Field Lot Lens.exe"
+      - name: Start the installed application
+        shell: pwsh
+        run: |
+          $p = Start-Process "$env:RUNNER_TEMP\lotlens\6 Field Lot Lens.exe" -PassThru
+          foreach ($i in 1..60) { Start-Sleep 1; $p.Refresh(); if ($p.HasExited -or $p.MainWindowTitle) { break } }
+          Start-Sleep 5; $p.Refresh()
+          if ($p.HasExited) { throw "The application closed with $($p.ExitCode)" }
+          if (-not $p.MainWindowTitle) { throw "No window appeared." }
+          Write-Host "::notice title=Windows window::$($p.MainWindowTitle)"
+          Stop-Process -Id $p.Id -Force
+      - uses: actions/upload-artifact@v7
+        with: { name: windows, path: "release/*Setup*.exe", if-no-files-found: error, compression-level: 0 }
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - name: Install packages
+        run: bash scripts/ci-step.sh npm ci --no-audit --no-fund
+      - name: Build the DEB and the AppImage
+        run: bash scripts/ci-step.sh npm run dist:linux
+      - name: Install the DEB
+        run: |
+          sudo apt-get update -qq
+          bash scripts/ci-step.sh sudo apt-get install -y ./release/*.deb xvfb xauth imagemagick tesseract-ocr xdotool libfuse2t64
+      - name: Load every native library
+        run: bash scripts/ci-step.sh node scripts/check-packaged.cjs "$(readlink -f /usr/bin/lotlens)"
+      - name: Start the installed DEB
+        run: bash scripts/ci-step.sh xvfb-run -a -s "-screen 0 1440x920x24" bash scripts/check-linux-window.sh lotlens --enable-sandbox
+      - name: Start the AppImage
+        run: |
+          # Ubuntu 24.04 blocks the Chromium sandbox for programs that are not installed. The release notes send those users to the DEB.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          chmod +x release/*.AppImage
+          bash scripts/ci-step.sh xvfb-run -a -s "-screen 0 1440x920x24" bash scripts/check-linux-window.sh ./release/*.AppImage
+      - uses: actions/upload-artifact@v7
+        with: { name: linux, path: "release/LotLens-*", if-no-files-found: error, compression-level: 0 }
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: files, merge-multiple: true }
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd files && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt && cd ..
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "6 Field Lot Lens ${GITHUB_REF_NAME#v}" --notes-file docs/RELEASE_NOTES.md

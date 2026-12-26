@@ -1,7 +1,7 @@
 // Verify packaged runtime files, independent of any node_modules in the source checkout.
 const path = require("node:path");
 const { listPackage, extractFile } = require("@electron/asar");
-module.exports = async function checkRuntime({ appOutDir }) {
+module.exports = async function checkRuntime({ appOutDir, electronPlatformName }) {
   const file = path.join(appOutDir, "resources", "app.asar");
   const files = listPackage(file).map((f) =>
     f.split(path.sep).join("/").replace(/^\//, ""),
@@ -87,6 +87,12 @@ module.exports = async function checkRuntime({ appOutDir }) {
   const natives = files.filter((f) => f.endsWith(".node"));
   for (const name of ["canvas", "sharp", "sherpa-onnx", "koffi", "duckdb"])
     if (!natives.some((f) => f.replace(/\\/g, "/").includes("/" + name))) throw Error("The native engine for " + name + " is missing for this platform.");
+  // A package that holds only another system's libraries would start, and then fail when a tool is opened.
+  const linux = electronPlatformName === "linux";
+  for (const name of linux
+    ? ["sharp-linux-x64", "canvas-linux-x64-gnu", "sherpa-onnx-linux-x64", "koffi-linux-x64", "node-bindings-linux-x64", "@node-llama-cpp/linux-x64"]
+    : ["sharp-win32-x64", "canvas-win32-x64-msvc", "sherpa-onnx-win-x64", "koffi-win32-x64", "node-bindings-win32-x64", "@node-llama-cpp/win-x64"])
+    if (!natives.some((f) => f.includes(name + "/"))) throw Error("The native engine " + name + " is missing from this package.");
   for (const f of required)
     if (!found.has(f))
       throw Error("Required application file missing from ASAR: " + f);

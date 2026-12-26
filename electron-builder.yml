@@ -13,10 +13,10 @@ asarUnpack:
   - "dist/ocr/lang/**/*"
   - "node_modules/{node-llama-cpp,@node-llama-cpp}/**/*"
   - electron/workspace/ocr-worker.cjs
-  - "node_modules/@duckdb/node-bindings-win32-x64/**/*"
+  - "node_modules/@duckdb/node-bindings-{win32,linux}-x64/**/*"
   # Vox Studio: the voice engine, the Windows keyboard bridge and the speech detector are read from real files.
-  - "node_modules/{sherpa-onnx-node,sherpa-onnx-win-x64,koffi}/**/*"
-  - "node_modules/@koromix/koffi-win32-x64/**/*"
+  - "node_modules/{sherpa-onnx-node,sherpa-onnx-win-x64,sherpa-onnx-linux-x64,koffi}/**/*"
+  - "node_modules/@koromix/koffi-{win32,linux}-x64/**/*"
   - "electron/workspace/vox-data/**/*"
 npmRebuild: false
 afterPack: ./scripts/check-archive.cjs
@@ -45,11 +45,11 @@ files:
   - "!node_modules/{cmake-js,node-api-headers,node-addon-api}/{include,def,symbols,lib/cpp}/**/*"
   # The sound converter is part of the page bundle. Voice engines for other systems are not needed.
   - "!node_modules/{mediabunny,@mediabunny}/**/*"
-  - "!node_modules/{sherpa-onnx-linux-x64,sherpa-onnx-linux-arm64,sherpa-onnx-darwin-x64,sherpa-onnx-darwin-arm64,sherpa-onnx-win-ia32}/**/*"
-  - "!node_modules/@koromix/koffi-{linux,darwin,freebsd,openbsd}*/**/*"
+  - "!node_modules/{sherpa-onnx-linux-arm64,sherpa-onnx-darwin-x64,sherpa-onnx-darwin-arm64,sherpa-onnx-win-ia32}/**/*"
+  - "!node_modules/@koromix/koffi-{darwin,freebsd,openbsd}*/**/*"
   # DataLens: only the database engine for this processor.
-  - "!node_modules/@duckdb/node-bindings-{linux,darwin}*/**/*"
-  - "!node_modules/@duckdb/node-bindings-win32-arm64/**/*"
+  - "!node_modules/@duckdb/node-bindings-darwin*/**/*"
+  - "!node_modules/@duckdb/node-bindings-{win32,linux}-arm64/**/*"
   - "!**/.env*"
   # electron-builder 25 omits these transitive JS packages during its dependency scan.
   - from: node_modules
@@ -60,8 +60,13 @@ files:
       - "call-bind-apply-helpers/**/*"
       - "es-abstract-get/**/*"
       - "side-channel-{list,map,weakmap}/**/*"
+# The native libraries of the other system are left out of each package.
 win:
   target: [nsis]
+  files:
+    - "!node_modules/sherpa-onnx-linux-x64/**/*"
+    - "!node_modules/@koromix/koffi-linux*/**/*"
+    - "!node_modules/@duckdb/node-bindings-linux*/**/*"
   icon: build/icon.ico
   signAndEditExecutable: true
 nsis:
@@ -79,6 +84,10 @@ linux:
   executableArgs: ["--enable-sandbox"]
   executableName: lotlens
   target: [deb, AppImage]
+  files:
+    - "!node_modules/sherpa-onnx-win-x64/**/*"
+    - "!node_modules/@koromix/{koffi-win32*,koffi-linux-arm64,koffi-linux-ia32,koffi-linux-loong64,koffi-linux-riscv64}/**/*"
+    - "!node_modules/@duckdb/node-bindings-win32*/**/*"
   category: Office
   icon: build/icons
   maintainer: DMC Finishing School Pvt. Ltd. <lotlens@localhost>
@@ -92,4 +101,5 @@ linux:
 deb:
   compression: gz
   packageName: lotlens
+  afterInstall: build/linux-after-install.tpl
 publish: null
