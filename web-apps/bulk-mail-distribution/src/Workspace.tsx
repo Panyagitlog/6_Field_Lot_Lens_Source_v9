@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { BarChart3, ClipboardCheck, Files, History, Mail, Send } from 'lucide-react';
+import { BarChart3, Check, ClipboardCheck, Files, History, Mail, Send } from 'lucide-react';
 import type { MailApp } from './lib/apps';
 import { indexPdfFilename, mapLimit, sha256Hex, sleep, type DocumentRecord, type Student } from './lib/bulk-engine';
 import { parseCsv, toStudents } from './lib/table';
-import { acceptKey, check, type Check, type Context } from './lib/validate';
+import { acceptKey, check, type Check as CheckKind, type Context } from './lib/validate';
 import { launch, lookups, rpc, useCampaign, usePump, type Campaign, type Draft, type Row, type Server } from './lib/server';
 import { sendBasic } from './lib/legacy';
 import { placeholders } from '../../../supabase/functions/_shared/mail-template';
@@ -14,19 +14,22 @@ import { MessageStep, defaults, type Message } from './steps/MessageStep';
 import { SendStep } from './steps/SendStep';
 import { TrackStep } from './steps/TrackStep';
 import { HistoryStep } from './steps/HistoryStep';
+import { useTools } from './steps/dialog';
+import { n, plural } from './steps/parts';
 
 export type Step = 'files' | 'match' | 'message' | 'send' | 'track' | 'history';
 const STEPS: [Step, string, typeof Mail][] = [['files', 'Files', Files], ['match', 'Match & Validate', ClipboardCheck], ['message', 'Message', Mail], ['send', 'Send', Send], ['track', 'Live report', BarChart3], ['history', 'History', History]];
 
-export function Workspace({ app, server, visible, onBusy, onCheckServer }: { app: MailApp; server: Server; visible: boolean; onBusy: (busy: boolean) => void; onCheckServer: () => void }) {
+export function Workspace({ app, server, visible, onBusy }: { app: MailApp; server: Server; visible: boolean; onBusy: (busy: boolean) => void }) {
   const full = server.mode === 'full';
+  const { ask, toast } = useTools();
   const [step, setStep] = useState<Step>('files');
   const [register, setRegister] = useState<File | null>(null), [pasted, setPasted] = useState('');
   const [pdfs, setPdfs] = useState<File[]>([]);
   const [students, setStudents] = useState<Student[]>([]), [columns, setColumns] = useState<string[]>([]), [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [context, setContext] = useState<Context>({}), [accepted, setAccepted] = useState<Set<string>>(new Set()), [checkNote, setCheckNote] = useState('');
   const [message, setMessage] = useState<Message>(() => defaults(app));
-  const [work, setWork] = useState<{ text: string; done: number; total: number } | null>(null), [problem, setProblem] = useState('');
+  const [work, setWork] = useState<{ text: string; done: number; total: number } | null>(null), [problem, setProblem] = useState(''), [visited, setVisited] = useState(false);
   const [campaignId, setCampaignId] = useState(''), [list, setList] = useState<Campaign[]>([]), [listError, setListError] = useState('');
   const [basic, setBasic] = useState<{ name: string; rows: Row[]; running: boolean; stage: string; error: string } | null>(null);
   const draft = useRef<Draft>({ saved: new Set() }), running = useRef(false);
@@ -104,11 +107,11 @@ export function Workspace({ app, server, visible, onBusy, onCheckServer }: { app
     finally { setWork(null); running.current = false; }
   };
 
-  const fixEmails = (changes: Map<number, string>) => { forget(); setStudents(s => s.map((x, i) => changes.has(i + 1) ? { ...x, email: changes.get(i + 1)! } : x)); };
+  const fixEmails = (changes: Map<number, string>) => { forget(); toast(`${plural(changes.size, 'address', 'addresses')} updated`); setStudents(s => s.map((x, i) => changes.has(i + 1) ? { ...x, email: changes.get(i + 1)! } : x)); };
   const recheck = async () => { try { await look(students); } finally { setWork(null); } };
-  const accept = (items: number[], kind: Check) => { forget(); setAccepted(a => new Set([...a, ...items.map(i => acceptKey(i, kind))])); };
+  const accept = (items: number[], kind: CheckKind) => { forget(); setAccepted(a => new Set([...a, ...items.map(i => acceptKey(i, kind))])); };
   const allow = async (row: number, email: string) => {
-    if (!window.confirm(`${email} bounced or was marked as spam before. Allow sending to it again?`)) return;
+    if (!await ask({ title: 'Allow this address again?', body: `${email} bounced or was marked as spam before. Repeated bounces harm delivery for everyone.`, yes: 'Allow again' })) return;
     try { await rpc('mail_studio_unsuppress', { p_email: email.toLowerCase() }); forget(); setContext(c => { const next = new Map(c.suppressed); next.delete(email.toLowerCase()); return { ...c, suppressed: next }; }); }
     catch (e) { setCheckNote((e as Error).message); }
   };
@@ -133,32 +136,33 @@ export function Workspace({ app, server, visible, onBusy, onCheckServer }: { app
     finally { setWork(null); running.current = false; }
   };
 
-  const badge: Partial<Record<Step, string>> = { match: rows.length && rows.length > ready ? String(rows.length - ready) : '', track: sendingNow || basic?.running ? 'live' : '' };
+  const held = rows.length - ready, listed = !!register || !!pasted.trim();
+  const done: Partial<Record<Step, boolean>> = { files: rows.length > 0, match: ready > 0 && !held, message: full && visited && !!message.subject.trim() && !!message.body.trim() && !unknownFields.length && ready > 0 };
+  const hint: Partial<Record<Step, string>> = {
+    files: listed && pdfs.length ? `${plural(pdfs.length, 'PDF')}` : 'List and PDFs',
+    match: rows.length ? held ? `${n(held)} to fix` : 'All ready' : 'Check everything',
+    message: full ? 'Your own words' : 'Built-in',
+    send: ready ? plural(ready, 'letter') : 'Review first',
+  };
+  const isLive = sendingNow || !!basic?.running;
+  const go = (next: Step) => { if (next === 'message') setVisited(true); setStep(next); window.scrollTo({ top: 0 }); };
   return <div className="m-work">
-    <div className="m-head"><img src="../art/bulk-mail.png" alt="" /><div><h1>{app.title}</h1><p>{app.description}</p></div>
-      <ServerBadge server={server} onRetry={onCheckServer} /></div>
-    <nav className="m-steps" aria-label="Steps">{STEPS.map(([id, label, Icon]) => <button key={id} aria-current={step === id ? 'step' : undefined} onClick={() => setStep(id)}><Icon size={16} />{label}{badge[id] && <em className={badge[id] === 'live' ? 'live' : ''}>{badge[id] === 'live' ? 'Live' : Number(badge[id]).toLocaleString()}</em>}</button>)}</nav>
+    <nav className="m-steps" aria-label="Steps">
+      <ol>{STEPS.slice(0, 4).map(([id, label], i) => <li key={id} className={(done[id] ? 'done' : '') + (id === 'match' && held ? ' attention' : '')}><button aria-current={step === id ? 'step' : undefined} onClick={() => go(id)}><i>{done[id] ? <Check size={15} strokeWidth={3} /> : i + 1}</i><span>{label}<small>{hint[id]}</small></span></button></li>)}</ol>
+      <div>{STEPS.slice(4).map(([id, label, Icon]) => <button key={id} aria-current={step === id ? 'step' : undefined} onClick={() => go(id)}><Icon size={16} />{label}{id === 'track' && isLive && <em>Live</em>}</button>)}</div>
+    </nav>
     {work && <div className="m-progress" role="status"><span>{work.text}{work.total > 0 && ` · ${work.done.toLocaleString()} of ${work.total.toLocaleString()}`}</span><progress max={work.total || undefined} value={work.total ? work.done : undefined} /></div>}
     {problem && <p className="m-note bad" role="alert">{problem}</p>}
     {pumpProblem && <p className="m-note warn" role="alert">Sending is waiting and will try again by itself: {pumpProblem}</p>}
-    <main>
+    <main key={step} className="m-enter">
       {step === 'files' && <FilesStep app={app} register={register} pasted={pasted} pdfs={pdfs} busy={locked} onRegister={f => { setRegister(f); clearChecks(); }} onPaste={t => { setPasted(t); clearChecks(); }} onPdfs={f => { setPdfs(f); clearChecks(); }} onCheck={runCheck} />}
-      {step === 'match' && <MatchStep app={app} rows={rows} unused={unused} note={checkNote} full={full} busy={locked} onFix={fixEmails} onAccept={accept} onAllow={allow} onRecheck={recheck} onNext={() => setStep(full ? 'message' : 'send')} onFiles={() => setStep('files')} />}
-      {step === 'message' && <MessageStep app={app} full={full} message={message} onChange={changeMessage} columns={columns} unknown={unknownFields} sample={rows.find(r => r.status === 'matched')} busy={locked} onNext={() => setStep('send')} />}
-      {step === 'send' && <SendStep app={app} server={server} rows={rows} files={files} message={message} unknown={unknownFields} busy={locked} resuming={draft.current.saved.size} blocked={sendingNow} onStart={start} onStep={setStep} />}
+      {step === 'match' && <MatchStep app={app} rows={rows} unused={unused} note={checkNote} full={full} busy={locked} onFix={fixEmails} onAccept={accept} onAllow={allow} onRecheck={recheck} onNext={() => go(full ? 'message' : 'send')} onFiles={() => go('files')} />}
+      {step === 'message' && <MessageStep app={app} full={full} message={message} onChange={changeMessage} columns={columns} unknown={unknownFields} sample={rows.find(r => r.status === 'matched')} busy={locked} onNext={() => go('send')} />}
+      {step === 'send' && <SendStep app={app} server={server} rows={rows} files={files} message={message} unknown={unknownFields} busy={locked} resuming={draft.current.saved.size} blocked={sendingNow} onStart={start} onStep={go} />}
       {step === 'track' && (full
         ? <TrackStep key={campaignId} app={app} name={live.campaign?.name || ''} campaign={live.campaign} rows={live.rows} tracked={server.webhook} schedule={server.schedule} error={live.error} seen={live.seen} loading={!!campaignId && !live.campaign && !live.error} onRefresh={async () => { await live.refresh(); await refreshList(); }} />
         : <TrackStep app={app} name={basic?.name || ''} campaign={null} rows={basic?.rows || []} tracked={false} schedule={false} error={basic?.error || ''} seen={0} loading={!!basic?.running && !basic.rows.length} stage={basic?.running ? basic.stage : ''} />)}
       {step === 'history' && <HistoryStep full={full} list={list} error={listError} onOpen={id => { setCampaignId(id); setStep('track'); }} onReuse={c => { changeMessage({ subject: c.subject, body: c.body }); setStep('message'); }} onRefresh={refreshList} />}
     </main>
   </div>;
-}
-
-function ServerBadge({ server, onRetry }: { server: Server; onRetry: () => void }) {
-  const [text, tone, more] = server.mode === 'checking' ? ['Connecting', 'mute', '']
-    : server.mode === 'basic' ? ['Basic sending', 'warn', server.note || 'Custom messages, delivery and bounce tracking need the Mail Studio server. See docs/MAIL_STUDIO_SETUP.md.']
-    : server.missing.length ? ['Setup not finished', 'bad', `The mail server is missing ${server.missing.join(' and ')}.`]
-    : !server.webhook ? ['Delivery tracking off', 'warn', 'Letters can be sent, but delivered and bounced results will not arrive until the webhook is set up.']
-    : ['Full tracking on', 'good', `Sending as ${server.sender}`];
-  return <div className="m-server"><span className={`m-tag ${tone}`}>{text}</span>{more && <small>{more}</small>}{server.mode !== 'checking' && tone !== 'good' && <button className="link" onClick={onRetry}>Check again</button>}</div>;
 }

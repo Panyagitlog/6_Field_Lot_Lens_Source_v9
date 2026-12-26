@@ -4,6 +4,7 @@ import { supabase } from './lib/supabase';
 import { apps, type MailApp } from './lib/apps';
 import { connect, type Server } from './lib/server';
 import { Workspace } from './Workspace';
+import { useTools } from './steps/dialog';
 
 const ICONS = [FileText, GraduationCap, Wallet];
 const NOTES = ['Enrollment letters', 'University documents', 'Monthly payments'];
@@ -12,6 +13,7 @@ const CHECKING: Server = { mode: 'checking', missing: [], webhook: false, schedu
 export default function DMCFSBulkApp() {
   const [active, setActive] = useState<MailApp>(apps[0]);
   const [busy, setBusy] = useState(false);
+  const { ask } = useTools();
   const [userId, setUserId] = useState('');
   const [server, setServer] = useState<Server>(CHECKING);
   const [login, setLogin] = useState({ email: '', password: '', error: '' });
@@ -51,9 +53,21 @@ export default function DMCFSBulkApp() {
 
   return <div className="m-shell">
     <header className="m-top">
-      <div className="m-apps" role="tablist" aria-label="Mail application" ref={tabs} onKeyDown={keys}>{apps.map((app, i) => { const Icon = ICONS[i], on = app.id === active.id; return <button key={app.id} role="tab" aria-selected={on} tabIndex={on ? 0 : -1} className={'app-switch' + (on ? ' selected' : '')} disabled={busy && !on} title={busy && !on ? 'Wait for the current upload to finish' : undefined} onClick={() => setActive(app)}><Icon size={18} /><span>{app.short}<small>{NOTES[i]}</small></span></button>; })}</div>
-      <button className="btn quiet" disabled={busy} onClick={() => { if (window.confirm('Sign out of Mail Studio?')) void supabase.auth.signOut(); }}><LogOut size={15} /> Sign out</button>
+      <img src="../art/bulk-mail.png" alt="" />
+      <div className="m-title"><h1>{active.title}</h1><p>{active.description}</p></div>
+      <div className="m-apps" role="tablist" aria-label="Mail application" ref={tabs} onKeyDown={keys}>{apps.map((app, i) => { const Icon = ICONS[i], on = app.id === active.id; return <button key={app.id} role="tab" aria-selected={on} tabIndex={on ? 0 : -1} className={'app-switch' + (on ? ' selected' : '')} disabled={busy && !on} title={busy && !on ? 'Wait for the current upload to finish' : NOTES[i]} onClick={() => setActive(app)}><Icon size={16} />{app.short}</button>; })}</div>
+      <ServerBadge server={server} onRetry={check} />
+      <button className="btn quiet icon" disabled={busy} aria-label="Sign out" title="Sign out" onClick={async () => { if (await ask({ title: 'Sign out of Mail Studio?', body: 'A campaign that is sending will pause until someone signs in again.', yes: 'Sign out' })) void supabase.auth.signOut(); }}><LogOut size={16} /></button>
     </header>
-    {apps.map(app => <div key={`${userId}-${app.id}`} hidden={active.id !== app.id}><Workspace app={app} server={server} visible={active.id === app.id} onBusy={setBusy} onCheckServer={check} /></div>)}
+    {apps.map(app => <div key={`${userId}-${app.id}`} hidden={active.id !== app.id}><Workspace app={app} server={server} visible={active.id === app.id} onBusy={setBusy} /></div>)}
   </div>;
+}
+
+function ServerBadge({ server, onRetry }: { server: Server; onRetry: () => void }) {
+  const [text, tone, more] = server.mode === 'checking' ? ['Connecting', 'mute', 'Looking for the mail server.']
+    : server.mode === 'basic' ? ['Basic sending', 'warn', server.note || 'Letters are sent with the built-in message. Your own message, delivered and bounced results need the Mail Studio server. The steps are in docs/MAIL_STUDIO_SETUP.md.']
+    : server.missing.length ? ['Setup not finished', 'bad', `The mail server is missing ${server.missing.join(' and ')}.`]
+    : !server.webhook ? ['Delivery tracking off', 'warn', 'Letters can be sent, but delivered and bounced results will not arrive until the webhook is set up.']
+    : ['Full tracking on', 'good', `Sending as ${server.sender}. Delivered and bounced results arrive live.`];
+  return <details className="m-server" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) e.currentTarget.open = false; }}><summary className={`m-tag dot ${tone}`}>{text}</summary><div><p>{more}</p>{server.mode !== 'checking' && <button className="btn" onClick={onRetry}>Check again</button>}</div></details>;
 }

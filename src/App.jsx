@@ -393,7 +393,7 @@ function WindowBar() {
   );
 }
 
-const MAIL_TOKENS = ["canvas", "panel", "raise", "edge", "ink", "muted", "accent", "cta", "on", "success", "warning", "danger", "info", "radius-card", "radius-control"].map((n) => "--" + n);
+const MAIL_TOKENS = ["canvas", "panel", "raise", "edge", "ink", "muted", "accent", "cta", "cta-edge", "on", "success", "warning", "danger", "info", "radius-card", "radius-control"].map((n) => "--" + n);
 function BulkMailEmbed({ onBack, light }) {
   const frameRef = useRef(null);
   useFrameKeys(frameRef, true);
