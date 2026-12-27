@@ -287,7 +287,7 @@ function WorkspaceShell({ auth, light, theme, setTheme, look, setLook, density, 
     : ADMIN_TAB[admin] ? <ReleaseAdmin key={admin} start={ADMIN_TAB[admin]} onBack={back} />
     : view === "activity" ? <ActivityPage feed={{ live }} />
     : view === "settings" || view === "policy" ? <Settings key={view} section={view === "policy" ? "policy" : ""} admin={isAdmin} {...{ theme, setTheme, look, setLook, density, setDensity, reduce, setReduce: (v) => save("motionOff", v, setReduce), update }} />
-    : <Home {...{ name, favs, star, recent, go: open, handoff, search: () => search(true), listMode, setListMode: (v) => save("listMode", v, listLayout), only: view === "applications", files, openFile, showActivity: () => leave(null, "activity") }} />;
+    : <Home {...{ name, favs, star, recent, look, go: open, handoff, search: () => search(true), listMode, setListMode: (v) => save("listMode", v, listLayout), only: view === "applications", files, openFile, showActivity: () => leave(null, "activity") }} />;
   const place = active ? active[1] : admin ? adminTools.find((t) => t[0] === admin)[1] : { applications: "Applications", activity: "Activity", settings: "Settings", policy: "Settings" }[view];
   const popup = (id) => ({ open: pop === id, setOpen: (v) => setPop(v ? id : "") });
   const link = (id, text, Icon, extra) => <button className="w-top" aria-current={!application && view === id ? "page" : undefined} title={text} onClick={() => leave(null, id)}><Icon size={17} /><span>{text}</span>{extra}</button>;

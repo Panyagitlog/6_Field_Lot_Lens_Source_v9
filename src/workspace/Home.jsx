@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { ArrowRight, Copy, FolderInput, LayoutGrid, List, RefreshCw, Search, Star, X } from "lucide-react";
-import { catalog, quick } from "./catalog.js";
+import { Activity, ArrowRight, CheckCircle2, Copy, FolderInput, LayoutGrid, List, RefreshCw, Search, ShieldCheck, Sparkles, Star, X } from "lucide-react";
+import { aliases, catalog, quick } from "./catalog.js";
 import { Box, Drop, JobCard, Kind, Menu, useAction, useShell } from "./parts.jsx";
 import { AppIcon, Scene } from "./art.jsx";
 import { base, bytes, count, folder, isActive, useWorkspace, when, ws } from "./ws.js";
+import { filterCatalog, workspaceMetrics } from "./dashboard-metrics.js";
 const WORDS = { ok: "OK", error: "Problem", warning: "Attention", busy: "Busy", off: "Not available" };
 export function useAvailability() {
   const [w] = useWorkspace(),
@@ -131,15 +132,21 @@ function Pulse({ showActivity, extra }) {
     </section>
   );
 }
-export default function Home({ name, favs, star, recent, go, handoff, search, listMode, setListMode, only, files, openFile, showActivity }) {
+function Metric({ icon: Icon, label, value, detail }) {
+  return <section className="wc-metric"><div><span>{label}</span><Icon size={18} aria-hidden="true" /></div><strong>{value}</strong><small>{detail}</small></section>;
+}
+export default function Home({ name, favs, star, recent, look, go, handoff, search, listMode, setListMode, only, files, openFile, showActivity }) {
   const [w] = useWorkspace(),
     [tray, setTray] = useState([]),
+    [query, setQuery] = useState(""),
     done = w.jobs.filter((j) => !isActive(j)).slice(0, 4),
     hour = new Date().getHours(),
     pick = (ids) => ids.map((id) => catalog.find((t) => t[0] === id)).filter(Boolean),
     fresh = useFirstVisit(),
     others = pick(recent.filter((id) => !favs.includes(id))).slice(0, 5);
-  const all = <div className={"w-cards" + (listMode ? " rows" : "")}>{catalog.map((a) => <Card key={a[0]} app={a} starred={favs.includes(a[0])} star={star} go={go} />)}</div>;
+  const collection = ["forest", "emerald", "slate"].includes(look);
+  const visible = collection ? filterCatalog(catalog, aliases, query) : catalog;
+  const all = <div className={"w-cards" + (listMode ? " rows" : "")}>{visible.map((a) => <Card key={a[0]} app={a} starred={favs.includes(a[0])} star={star} go={go} />)}</div>;
   const layout = (
     <div className="w-switch" role="group" aria-label="Application layout">
       <button aria-pressed={!listMode} title="Grid view" aria-label="Grid view" onClick={() => setListMode(false)}><LayoutGrid size={15} /></button>
@@ -147,6 +154,32 @@ export default function Home({ name, favs, star, recent, go, handoff, search, li
     </div>
   );
   const shortcuts = (label, list) => list.length > 0 && <section aria-label={label}><h2>{label}</h2>{list.map(([id, n]) => <button key={id} data-app={id} onClick={() => go(id)}><AppIcon id={id} size={24} />{n}</button>)}</section>;
+  if (collection) {
+    const metrics = workspaceMetrics(w.jobs, w.health, catalog.length, isActive);
+    const catalogPanel = <div className="w-main wc-library"><div className="wc-library-head"><h2 className="w-group">Applications <small>{visible.length} of {catalog.length}</small></h2><div className="wc-library-controls"><label className="wc-filter"><Search size={16} /><input aria-label="Filter applications" placeholder="Find an application" value={query} onChange={(e) => setQuery(e.target.value)} />{query && <button className="ctl quiet" aria-label="Clear filter" onClick={() => setQuery("")}><X size={14} /></button>}</label>{layout}</div></div>{visible.length ? all : <p className="wc-empty">No applications match your search.</p>}</div>;
+    if (only) return <section className="w-page wc-dashboard">{catalogPanel}</section>;
+    return (
+      <Drop onFiles={(l) => l.length && setTray(l)} kind="any" disabled={!w.boot} className="w-home">
+        <section className="w-page wc-dashboard">
+          <header className="wc-heading"><div><h1>{hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}, {name.split("@")[0]}</h1><p>{new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date())}</p></div><button className="ctl" onClick={showActivity}><Activity size={16} />Activity</button></header>
+          <div className="wc-metrics" aria-label="Workspace overview">
+            <Metric icon={LayoutGrid} label="Applications" value={metrics.apps} detail="Tools in your workspace" />
+            <Metric icon={Activity} label="Active jobs" value={metrics.active} detail="Queued or processing" />
+            <Metric icon={CheckCircle2} label="Completed jobs" value={metrics.completed} detail="Recorded by this workspace" />
+            <Metric icon={ShieldCheck} label="System checks" value={metrics.health} detail={metrics.healthDetail} />
+          </div>
+          <div className="wc-workbench">
+            <section className="wc-task"><h2>Start working</h2><Desk {...{ files: tray, setFiles: setTray, search, go, handoff }} /></section>
+            <section className="wc-feature"><div className="wc-feature-icon"><Sparkles size={22} /></div><div><h2>MasterSync AI</h2><p>Combine Excel masters with local AI-assisted mapping and quality review.</p></div><button className="ctl" onClick={() => go("sync")}>Open MasterSync <ArrowRight size={16} /></button></section>
+          </div>
+          <Pulse showActivity={showActivity} />
+          {favs.length + others.length > 0 && <div className="w-shortcuts">{shortcuts("Favourites", pick(favs))}{shortcuts("Recent applications", others)}</div>}
+          {catalogPanel}
+          <div className="w-after"><Box title="Recent jobs" actions={<button className="ctl quiet" onClick={showActivity}>View activity</button>}>{done.length ? <div className="w-jobs">{done.map((j) => <JobCard key={j.id} job={j} compact />)}</div> : <p className="w-muted">Results from this workspace appear here.</p>}</Box><Box title="Recent files"><RecentFiles files={files} onOpen={openFile} limit={5} /></Box></div>
+        </section>
+      </Drop>
+    );
+  }
   if (only) return <section className="w-page"><header className="w-head"><div><h1>Applications</h1></div><div className="w-actions">{layout}</div></header><div className="w-main">{all}</div></section>;
   return (
     <Drop onFiles={(l) => l.length && setTray(l)} kind="any" disabled={!w.boot} className="w-home">

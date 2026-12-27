@@ -43,7 +43,7 @@
     "cpp:build": "node scripts/compile-cpp.mjs",
     "test:cpp": "node --test tests/accelerate/*.test.mjs",
     "bench:cpp": "node scripts/bench-cpp.mjs",
-    "test:workspace": "node --test --test-concurrency=4 tests/workspace/*.test.cjs tests/workspace/connect-keys.test.mjs",
+    "test:workspace": "node --test --test-concurrency=4 tests/workspace/*.test.cjs tests/workspace/connect-keys.test.mjs tests/workspace/dashboard-metrics.test.mjs",
     "test:engines": "node scripts/test-engines.cjs",
     "make:art": "node scripts/make-art.mjs"
   },
