@@ -25,3 +25,5 @@ import "./studio/luxe.css";
 import "./studio/glass.css";
 
 import "./styles/workspace-collections.css";
+
+import "./styles/aura.css";

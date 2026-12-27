@@ -41,28 +41,28 @@
   --hero:#253744; --hero-ink:#eef4f7; --hero-soft:#c4d3dc; --hero-line:#4b626f; --field:#202c35;
   --wc-feature:#2b4252; --wc-feature-ink:#f3f9fc; --wc-feature-soft:#ccdae3; --wc-feature-action:#b8d7e8; --wc-feature-on:#223848;
 }
-.ll-frame:is(.forest,.emerald,.slate) {
+.ll-frame:is(.forest,.emerald,.slate,.aura) {
   --radius-card:16px; --radius-control:10px; --lift:0 12px 32px #00000018;
   --surface-raised:var(--raise); --accent-700-hover:var(--hover);
   --orange-400:var(--accent); --orange-500:var(--accent);
 }
-.ll-frame:is(.forest,.emerald,.slate) :is(.ll-title,.ll-top,.w-foot) {background:var(--panel)}
-.ll-frame:is(.forest,.emerald,.slate) .ll-top {height:60px; min-height:60px; gap:5px}
-.ll-frame:is(.forest,.emerald,.slate).compact .ll-top {height:46px;min-height:46px}
-.ll-frame:is(.forest,.emerald,.slate) :is(.w-top,.ll-find,.ctl,.w-switch,.w-menu button,.w-apps button) {border-radius:var(--radius-control)}
-.ll-frame:is(.forest,.emerald,.slate) :is(.w-box,.w-preview,.w-list,.w-table,.w-job,.w-output,.w-popover,.w-dialog,.sy-hero,.sy-projects button) {border-radius:var(--radius-card)}
-.ll-frame:is(.forest,.emerald,.slate) .w-box {box-shadow:0 1px 2px #00000005}
-.ll-frame:is(.forest,.emerald,.slate) .w-table th {background:var(--raise)}
-.ll-frame:is(.forest,.emerald,.slate) :is(.ctl,.st-action,.w-top,.w-card,.w-switch button,.sy-projects button) {transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s}
-.ll-frame:is(.forest,.emerald,.slate) .w-card:focus-within {outline:2px solid var(--accent);outline-offset:2px}
-.ll-frame:is(.forest,.emerald,.slate) .w-main .w-cards:not(.rows) .w-card {border-radius:var(--radius-card);box-shadow:0 1px 2px #00000006}
-.ll-frame:is(.forest,.emerald,.slate) .w-main .w-cards:not(.rows) .w-card:hover {border-color:var(--accent);box-shadow:0 4px 12px #0000000d}
-.ll-frame:is(.forest,.emerald,.slate) .w-star {opacity:1}
-.ll-frame:is(.forest,.emerald,.slate) .w-card:before {display:none}
-.ll-frame:is(.forest,.emerald,.slate) .w-card .w-art-icon {transition:transform .16s}
-.ll-frame:is(.forest,.emerald,.slate) .w-card:hover .w-art-icon {transform:translateY(-2px)}
-.ll-frame:is(.forest,.emerald,.slate) .w-card .w-avail {font-size:11px}
-.ll-frame:is(.forest,.emerald,.slate) .w-pulse {background:var(--panel);border:1px solid var(--edge);border-radius:var(--radius-card);padding:14px 16px}
+.ll-frame:is(.forest,.emerald,.slate,.aura) :is(.ll-title,.ll-top,.w-foot) {background:var(--panel)}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .ll-top {height:60px; min-height:60px; gap:5px}
+.ll-frame:is(.forest,.emerald,.slate,.aura).compact .ll-top {height:46px;min-height:46px}
+.ll-frame:is(.forest,.emerald,.slate,.aura) :is(.w-top,.ll-find,.ctl,.w-switch,.w-menu button,.w-apps button) {border-radius:var(--radius-control)}
+.ll-frame:is(.forest,.emerald,.slate,.aura) :is(.w-box,.w-preview,.w-list,.w-table,.w-job,.w-output,.w-popover,.w-dialog,.sy-hero,.sy-projects button) {border-radius:var(--radius-card)}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .w-box {box-shadow:0 1px 2px #00000005}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .w-table th {background:var(--raise)}
+.ll-frame:is(.forest,.emerald,.slate,.aura) :is(.ctl,.st-action,.w-top,.w-card,.w-switch button,.sy-projects button) {transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .w-card:focus-within {outline:2px solid var(--accent);outline-offset:2px}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .w-main .w-cards:not(.rows) .w-card {border-radius:var(--radius-card);box-shadow:0 1px 2px #00000006}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .w-main .w-cards:not(.rows) .w-card:hover {border-color:var(--accent);box-shadow:0 4px 12px #0000000d}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .w-star {opacity:1}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .w-card:before {display:none}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .w-card .w-art-icon {transition:transform .16s}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .w-card:hover .w-art-icon {transform:translateY(-2px)}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .w-card .w-avail {font-size:11px}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .w-pulse {background:var(--panel);border:1px solid var(--edge);border-radius:var(--radius-card);padding:14px 16px}
 .ll-frame .wc-dashboard {gap:18px;padding-top:24px}
 .wc-heading {display:flex;justify-content:space-between;align-items:center;gap:12px}
 .wc-heading h1 {font:690 clamp(22px,2.5vw,32px)/1.2 var(--font-sans);letter-spacing:-.035em;overflow-wrap:anywhere}
@@ -108,27 +108,27 @@
 [data-style=slate] {--swatch:#344e61;--swatch2:#e6edf1;--swatch3:#f3f5f6}
 @media(max-width:980px){.wc-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.wc-workbench{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:680px){.wc-heading{align-items:flex-start}.wc-library-controls{width:100%}.wc-filter{flex:1}.ll-frame .ll-shell .wc-filter input{width:100%}.wc-style-picker{grid-template-columns:repeat(2,minmax(82px,1fr))}.w-setting:has(.wc-style-picker){align-items:stretch;flex-direction:column}.wc-style-picker{max-width:none}}
-@media(prefers-reduced-motion:reduce){.ll-frame:is(.forest,.emerald,.slate) :is(.w-card,.w-art-icon,.ctl,.w-top,.sy-projects button){transition:none!important;animation:none!important}}
+@media(prefers-reduced-motion:reduce){.ll-frame:is(.forest,.emerald,.slate,.aura) :is(.w-card,.w-art-icon,.ctl,.w-top,.sy-projects button){transition:none!important;animation:none!important}}
 
 /* Presentation only: the existing authentication and administration flows are untouched. */
-.ll-frame:is(.forest,.emerald,.slate) .cyber-auth-layout {background:var(--canvas);color:var(--ink)}
-.ll-frame:is(.forest,.emerald,.slate) .cyber-auth-illustration {background:var(--wc-feature)!important;border-color:var(--edge)}
-.ll-frame:is(.forest,.emerald,.slate) .cyber-auth-illustration :is(h1,.cyber-brand-header,.cyber-status-bar) {color:var(--wc-feature-ink)!important}
-.ll-frame:is(.forest,.emerald,.slate) .cyber-auth-illustration .cyber-subtext {color:var(--wc-feature-soft)!important}
-.ll-frame:is(.forest,.emerald,.slate) .cyber-auth-form-panel {background:var(--canvas)!important}
-.ll-frame:is(.forest,.emerald,.slate) .cyber-form-wrapper {background:var(--panel);border:1px solid var(--edge);border-radius:var(--radius-card);padding:clamp(18px,3vw,32px)}
-.ll-frame:is(.forest,.emerald,.slate) :is(.cyber-title,.cyber-field label) {color:var(--ink)!important}
-.ll-frame:is(.forest,.emerald,.slate) :is(.cyber-intro,.cyber-footer,.cyber-text-muted) {color:var(--muted)!important}
-.ll-frame:is(.forest,.emerald,.slate) .cyber-input {background:var(--canvas)!important;border-color:var(--edge)!important;color:var(--ink)!important;border-radius:var(--radius-control)}
-.ll-frame:is(.forest,.emerald,.slate) .cyber-input:focus {border-color:var(--accent)!important;box-shadow:0 0 0 3px var(--halo)!important}
-.ll-frame:is(.forest,.emerald,.slate) :is(.cyber-link,.cyber-notice,.cyber-text-emerald) {color:var(--accent)!important}
-.ll-frame:is(.forest,.emerald,.slate) .cyber-notice {background:var(--wash)!important;border-color:var(--edge)!important}
-.ll-frame:is(.forest,.emerald,.slate) :is(.cyber-submit,.release-button.primary,.release-nav button.selected,.app-selector__open) {background:var(--cta)!important;color:var(--on)!important;border-color:var(--cta-edge)!important;border-radius:var(--radius-control)}
-.ll-frame:is(.forest,.emerald,.slate) .cyber-submit:hover:not(:disabled) {background:var(--hover)!important}
-.ll-frame:is(.forest,.emerald,.slate) :is(.release-kicker,.release-drop svg,.release-verified svg) {color:var(--accent)!important}
-.ll-frame:is(.forest,.emerald,.slate) .app-selector {background:var(--canvas);color:var(--ink)}
-.ll-frame:is(.forest,.emerald,.slate) .app-selector__card {background:var(--panel);border-color:var(--edge);box-shadow:none}
-.ll-frame:is(.forest,.emerald,.slate) :is(.app-selector__card p,.app-selector__intro p,.app-selector__account,.app-selector__detail,.app-selector__privacy) {color:var(--muted)}
-.ll-frame:is(.forest,.emerald,.slate) :is(.app-selector__card-icon,.app-selector__tag) {background:var(--wash);color:var(--accent);border-color:var(--edge)}
-.ll-frame:is(.forest,.emerald,.slate) .app-selector__header {border-color:var(--edge)}
-.ll-frame:is(.forest,.emerald,.slate) .ll-shell.still :is(.w-card,.w-art-icon,.ctl,.w-top,.sy-projects button) {transition:none!important;animation:none!important}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .cyber-auth-layout {background:var(--canvas);color:var(--ink)}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .cyber-auth-illustration {background:var(--wc-feature)!important;border-color:var(--edge)}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .cyber-auth-illustration :is(h1,.cyber-brand-header,.cyber-status-bar) {color:var(--wc-feature-ink)!important}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .cyber-auth-illustration .cyber-subtext {color:var(--wc-feature-soft)!important}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .cyber-auth-form-panel {background:var(--canvas)!important}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .cyber-form-wrapper {background:var(--panel);border:1px solid var(--edge);border-radius:var(--radius-card);padding:clamp(18px,3vw,32px)}
+.ll-frame:is(.forest,.emerald,.slate,.aura) :is(.cyber-title,.cyber-field label) {color:var(--ink)!important}
+.ll-frame:is(.forest,.emerald,.slate,.aura) :is(.cyber-intro,.cyber-footer,.cyber-text-muted) {color:var(--muted)!important}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .cyber-input {background:var(--canvas)!important;border-color:var(--edge)!important;color:var(--ink)!important;border-radius:var(--radius-control)}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .cyber-input:focus {border-color:var(--accent)!important;box-shadow:0 0 0 3px var(--halo)!important}
+.ll-frame:is(.forest,.emerald,.slate,.aura) :is(.cyber-link,.cyber-notice,.cyber-text-emerald) {color:var(--accent)!important}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .cyber-notice {background:var(--wash)!important;border-color:var(--edge)!important}
+.ll-frame:is(.forest,.emerald,.slate,.aura) :is(.cyber-submit,.release-button.primary,.release-nav button.selected,.app-selector__open) {background:var(--cta)!important;color:var(--on)!important;border-color:var(--cta-edge)!important;border-radius:var(--radius-control)}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .cyber-submit:hover:not(:disabled) {background:var(--hover)!important}
+.ll-frame:is(.forest,.emerald,.slate,.aura) :is(.release-kicker,.release-drop svg,.release-verified svg) {color:var(--accent)!important}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .app-selector {background:var(--canvas);color:var(--ink)}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .app-selector__card {background:var(--panel);border-color:var(--edge);box-shadow:none}
+.ll-frame:is(.forest,.emerald,.slate,.aura) :is(.app-selector__card p,.app-selector__intro p,.app-selector__account,.app-selector__detail,.app-selector__privacy) {color:var(--muted)}
+.ll-frame:is(.forest,.emerald,.slate,.aura) :is(.app-selector__card-icon,.app-selector__tag) {background:var(--wash);color:var(--accent);border-color:var(--edge)}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .app-selector__header {border-color:var(--edge)}
+.ll-frame:is(.forest,.emerald,.slate,.aura) .ll-shell.still :is(.w-card,.w-art-icon,.ctl,.w-top,.sy-projects button) {transition:none!important;animation:none!important}

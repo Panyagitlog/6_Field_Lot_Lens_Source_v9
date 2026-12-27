@@ -39,15 +39,15 @@ export function Health() {
     </>
   );
 }
-function Card({ app, starred, star, go }) {
-  const [id, name, tone, desc] = app,
+function Card({ app, starred, star, go, aura = false }) {
+  const [id, name, tone, desc, Icon] = app,
     [menu, show] = useState(null),
     [state, word, why] = useAvailability()(id);
   const { notify } = useShell();
   return (
     <article className="w-card" data-tone={tone} onContextMenu={(e) => { e.preventDefault(); show({ x: e.clientX || e.currentTarget.getBoundingClientRect().left + 40, y: e.clientY || e.currentTarget.getBoundingClientRect().top + 40 }); }}>
       <button className="w-enter" data-app={id} onClick={() => go(id)}>
-        <AppIcon id={id} size={76} />
+        {aura ? <span className="aura-app-icon"><Icon size={24} strokeWidth={1.8} aria-hidden="true" /></span> : <AppIcon id={id} size={76} />}
         <b>{name}</b>
         <span className="w-desc">{desc}</span>
       </button>
@@ -132,8 +132,8 @@ function Pulse({ showActivity, extra }) {
     </section>
   );
 }
-function Metric({ icon: Icon, label, value, detail }) {
-  return <section className="wc-metric"><div><span>{label}</span><Icon size={18} aria-hidden="true" /></div><strong>{value}</strong><small>{detail}</small></section>;
+function Metric({ icon: Icon, label, value, detail, tone }) {
+  return <section className="wc-metric" data-metric={tone}><div><span>{label}</span><Icon size={18} aria-hidden="true" /></div><strong>{value}</strong><small>{detail}</small></section>;
 }
 export default function Home({ name, favs, star, recent, look, go, handoff, search, listMode, setListMode, only, files, openFile, showActivity }) {
   const [w] = useWorkspace(),
@@ -144,9 +144,10 @@ export default function Home({ name, favs, star, recent, look, go, handoff, sear
     pick = (ids) => ids.map((id) => catalog.find((t) => t[0] === id)).filter(Boolean),
     fresh = useFirstVisit(),
     others = pick(recent.filter((id) => !favs.includes(id))).slice(0, 5);
-  const collection = ["forest", "emerald", "slate"].includes(look);
+  const collection = ["forest", "emerald", "slate", "aura"].includes(look);
+  const aura = look === "aura";
   const visible = collection ? filterCatalog(catalog, aliases, query) : catalog;
-  const all = <div className={"w-cards" + (listMode ? " rows" : "")}>{visible.map((a) => <Card key={a[0]} app={a} starred={favs.includes(a[0])} star={star} go={go} />)}</div>;
+  const all = <div className={"w-cards" + (listMode ? " rows" : "")}>{visible.map((a) => <Card key={a[0]} app={a} starred={favs.includes(a[0])} star={star} go={go} aura={aura} />)}</div>;
   const layout = (
     <div className="w-switch" role="group" aria-label="Application layout">
       <button aria-pressed={!listMode} title="Grid view" aria-label="Grid view" onClick={() => setListMode(false)}><LayoutGrid size={15} /></button>
@@ -157,20 +158,22 @@ export default function Home({ name, favs, star, recent, look, go, handoff, sear
   if (collection) {
     const metrics = workspaceMetrics(w.jobs, w.health, catalog.length, isActive);
     const catalogPanel = <div className="w-main wc-library"><div className="wc-library-head"><h2 className="w-group">Applications <small>{visible.length} of {catalog.length}</small></h2><div className="wc-library-controls"><label className="wc-filter"><Search size={16} /><input aria-label="Filter applications" placeholder="Find an application" value={query} onChange={(e) => setQuery(e.target.value)} />{query && <button className="ctl quiet" aria-label="Clear filter" onClick={() => setQuery("")}><X size={14} /></button>}</label>{layout}</div></div>{visible.length ? all : <p className="wc-empty">No applications match your search.</p>}</div>;
-    if (only) return <section className="w-page wc-dashboard">{catalogPanel}</section>;
+    if (only) return <section className={"w-page wc-dashboard" + (aura ? " aura-dashboard" : "")}>{catalogPanel}</section>;
     return (
       <Drop onFiles={(l) => l.length && setTray(l)} kind="any" disabled={!w.boot} className="w-home">
-        <section className="w-page wc-dashboard">
+        <section className={"w-page wc-dashboard" + (aura ? " aura-dashboard" : "")}>
           <header className="wc-heading"><div><h1>{hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}, {name.split("@")[0]}</h1><p>{new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date())}</p></div><button className="ctl" onClick={showActivity}><Activity size={16} />Activity</button></header>
+          <div className={aura ? "aura-bento" : "wc-overview"}>
           <div className="wc-metrics" aria-label="Workspace overview">
-            <Metric icon={LayoutGrid} label="Applications" value={metrics.apps} detail="Tools in your workspace" />
-            <Metric icon={Activity} label="Active jobs" value={metrics.active} detail="Queued or processing" />
-            <Metric icon={CheckCircle2} label="Completed jobs" value={metrics.completed} detail="Recorded by this workspace" />
-            <Metric icon={ShieldCheck} label="System checks" value={metrics.health} detail={metrics.healthDetail} />
+            <Metric icon={LayoutGrid} tone="apps" label="Applications" value={metrics.apps} detail="Tools in your workspace" />
+            <Metric icon={Activity} tone="active" label="Active jobs" value={metrics.active} detail="Queued or processing" />
+            <Metric icon={CheckCircle2} tone="done" label="Completed jobs" value={metrics.completed} detail="Recorded by this workspace" />
+            <Metric icon={ShieldCheck} tone="health" label="System checks" value={metrics.health} detail={metrics.healthDetail} />
           </div>
           <div className="wc-workbench">
             <section className="wc-task"><h2>Start working</h2><Desk {...{ files: tray, setFiles: setTray, search, go, handoff }} /></section>
-            <section className="wc-feature"><div className="wc-feature-icon"><Sparkles size={22} /></div><div><h2>MasterSync AI</h2><p>Combine Excel masters with local AI-assisted mapping and quality review.</p></div><button className="ctl" onClick={() => go("sync")}>Open MasterSync <ArrowRight size={16} /></button></section>
+            <section className="wc-feature"><div className="wc-feature-icon"><Sparkles size={22} /></div><div><h2>MasterSync AI</h2><p>Combine Excel masters with local AI-assisted mapping and quality review.</p></div>{aura && <div className="aura-art" aria-hidden="true"><span className="aura-art-source"><AppIcon id="extraction" size={66} /></span><span className="aura-art-result"><AppIcon id="sync" size={94} /></span></div>}<button className="ctl" onClick={() => go("sync")}>Open MasterSync <ArrowRight size={16} /></button></section>
+          </div>
           </div>
           <Pulse showActivity={showActivity} />
           {favs.length + others.length > 0 && <div className="w-shortcuts">{shortcuts("Favourites", pick(favs))}{shortcuts("Recent applications", others)}</div>}

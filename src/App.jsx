@@ -12,7 +12,7 @@ import { combo, readKeys } from "./workspace/connect/keys.js";
 import { Pop, Shell } from "./workspace/parts.jsx";
 import { createWorkspace, isActive, recentFiles, useWorkspace, when, ws, Ws } from "./workspace/ws.js";
 import Home, { Health, RecentFiles } from "./workspace/Home.jsx";
-import Settings, { Choice, THEMES, STYLES, STYLE_NAMES } from "./workspace/Settings.jsx";
+import Settings, { Choice, THEMES, StyleChoice, STYLE_NAMES } from "./workspace/Settings.jsx";
 import { api } from "./services/api.js";
 import { supabase } from "./services/supabase.js";
 import "./styles/application-selector.css";
@@ -315,7 +315,7 @@ function WorkspaceShell({ auth, light, theme, setTheme, look, setLook, density, 
               <Notices list={w.notices} read={store.read} go={(n) => (n.go ? open(n.app, n.go) : leave(n.app || null, n.view || "activity"))} />
             </Pop>
             <Pop label="System health" icon={HeartPulse} badge={worst && worst !== "ok" && <i className={"w-dot " + worst} />} {...popup("health")}><h3>System health</h3><Health /></Pop>
-            <Pop label="Theme" icon={theme === "system" ? Monitor : light ? Sun : Moon} {...popup("theme")}><h3>Theme</h3><Choice label="Theme" value={theme} items={THEMES} onChange={setTheme} /><h3 className="w-subhead">Style</h3><Choice label="Style" value={look} items={STYLES} onChange={setLook} /></Pop>
+            <Pop label="Theme" icon={theme === "system" ? Monitor : light ? Sun : Moon} {...popup("theme")}><h3>Theme</h3><Choice label="Theme" value={theme} items={THEMES} onChange={setTheme} /><h3 className="w-subhead">Style</h3><StyleChoice value={look} onChange={setLook} /></Pop>
             <button className="w-top" title="Refresh the application" aria-label="Refresh the application" onClick={refresh}><RotateCw size={17} /></button>
             <button className="w-top" title="Settings" aria-label="Settings" aria-current={!application && view === "settings" ? "page" : undefined} onClick={() => leave(null, "settings")}><Settings2 size={17} /></button>
             {["checker", "extraction"].includes(application) ? <div ref={setAccountSlot} className="st-profile-slot" /> : <AccountMenu {...common} />}
