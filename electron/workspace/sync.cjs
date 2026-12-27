@@ -44,6 +44,7 @@ function sheet(s) {
 const obj = (v, n, max = 5000) => { if (v === undefined) return {}; if (!V.isPlainObject(v)) throw fail("Invalid " + n + "."); const e = Object.entries(v); if (e.length > max) throw fail(n + " has too many entries."); return e; };
 function createSync({ dir, protect, access, jobs, ui, audit, emit, who, output, workspace = () => "", ai = () => null }) {
   let aiJob = null;
+  const sheetProposals = new Map();
   const uid = () => crypto.createHash("sha256").update(who().id).digest("hex").slice(0, 24), root = () => path.join(dir, "sync", uid()), key = (id) => { if (!/^[0-9a-f-]{36}$/.test(str(id, "project", 36))) throw fail("Invalid project."); return id; };
   const home = (id) => path.join(root(), key(id)), place = (id) => path.join(home(id), "project.bin"), read = async (f) => { const b = await fsp.readFile(f); return JSON.parse(protect ? protect.open(b) : b.toString("utf8")); };
   const chain = new Map();
@@ -126,7 +127,7 @@ function createSync({ dir, protect, access, jobs, ui, audit, emit, who, output, 
     "sync.combined": async ({ id }) => W("combined", await loaded(id)),
     "sync.combine.preview": async ({ id }) => W("outline", await loaded(id)),
     "sync.sheet.decide": async ({ id, file, sheet: s, kind }) => {
-      const p = await loaded(id), f = V.absPath(file, "file"), sh = str(s, "sheet", 200), k = kind === null || kind === "" ? "" : V.oneOf(kind, "kind", [...p.sheets.map((x) => x.name), "mixed", "irrelevant"]);
+      const p = await loaded(id), f = V.absPath(file, "file"), sh = str(s, "sheet", 200), k = kind === null || kind === "" ? "" : V.oneOf(kind, "kind", [...p.sheets.map((x) => x.name), "mixed", "irrelevant", "review"]);
       const ref = path.basename(f) + "|" + sh; if (k) p.memory.sheets[ref] = k; else delete p.memory.sheets[ref]; const v = await save(p, p); await W("reimport", v, { file: f }).catch(() => {}); log("Sheet decision", f, "success", sh + " = " + (k || "automatic")); return true;
     },
     "sync.ai.status": async () => { const mind = ai(); return { installed: !!mind?.installed(), model: mind?.model?.name || "" }; },
@@ -145,6 +146,53 @@ function createSync({ dir, protect, access, jobs, ui, audit, emit, who, output, 
         const suggestions = await require("./sync/ai-map.cjs").propose({ ai: mind, mapping, columns: p.sheets.find(x => x.name === dn).columns, memory: p.memory.mappings[dn] || {}, signal: controller.signal });
         return { suggestions, model: mind.model?.name || "Local AI" };
       } finally { clearTimeout(timer); if (aiJob === controller) aiJob = null; }
+    },
+    "sync.ai.quality": async ({ id }) => {
+      const p = await loaded(id), mind = ai();
+      if (!mind?.installed()) throw fail("Install the shared local AI model via AI Legal Agent first.", "AI_NOT_READY");
+      if (p.kind === "combine") throw fail("Quality review requires a validated master project.");
+      if (aiJob) throw fail("An AI review is already running.", "AI_BUSY");
+      const owner = who().id, controller = (aiJob = new AbortController()), timer = setTimeout(() => controller.abort(), 120000);
+      try {
+        const dashboard = await W("dashboard", p);
+        const result = await require("./sync/ai-quality.cjs").propose({ ai: mind, dashboard, signal: controller.signal });
+        if (controller.signal.aborted || who()?.id !== owner) throw fail("AI quality review cancelled.", "CANCELLED");
+        return { ...result, model: mind.model?.name || "Local AI", at: Date.now() };
+      } finally { clearTimeout(timer); if (aiJob === controller) aiJob = null; }
+    },
+    "sync.ai.classify": async ({ id, file, sheet: sh }) => {
+      const p = await loaded(id), f = V.absPath(file, "file"), name = str(sh, "sheet", 200);
+      const mind = ai(); if (!mind?.installed()) throw fail("Install the shared local AI model via AI Legal Agent first.", "AI_NOT_READY");
+      if (aiJob) throw fail("An AI review is already running.", "AI_BUSY");
+      if (p.kind === "combine") throw fail("AI classification requires a destination schema.");
+      const owner = who().id, controller = (aiJob = new AbortController()), timer = setTimeout(() => controller.abort(), 120000);
+      try {
+        const scan = await W("scan", p, { file: f }), source = scan.files.find(x => x.path === f), found = source?.sheets.find(x => x.name === name);
+        if (!found) throw fail("The source sheet could not be read. Scan the project again.");
+        if (source.decisionAmbiguous) return { suggestion: null, reason: "More than one source workbook has this name. Rename the workbooks or resolve the classification manually." };
+        const result = await require("./sync/ai-sheet.cjs").propose({ ai: mind, sheet: found, destinations: p.sheets, signal: controller.signal });
+        if (controller.signal.aborted || who()?.id !== owner) throw fail("AI classification cancelled.", "CANCELLED");
+        if (!result.suggestion) return result;
+        const token = crypto.randomUUID(), now = Date.now();
+        for (const [k, v] of sheetProposals) if (v.expires <= now || sheetProposals.size >= 50) sheetProposals.delete(k);
+        sheetProposals.set(token, { owner, project: id, updated: p.updated, file: f, sheet: name, kind: result.suggestion.kind, size: source.size, mtime: source.mtime, expires: now + 5 * 60000 });
+        return { ...result, token, model: mind.model?.name || "Local AI" };
+      } finally { clearTimeout(timer); if (aiJob === controller) aiJob = null; }
+    },
+    "sync.ai.classify.approve": async ({ id, token: key }) => {
+      const p = await loaded(id), token = str(key, "AI suggestion", 80), proposal = sheetProposals.get(token);
+      if (!proposal || proposal.owner !== who().id || proposal.project !== id || proposal.expires <= Date.now() || proposal.updated !== p.updated) throw fail("This AI suggestion is no longer current. Request a new suggestion.");
+      const scan = await W("scan", p, { file: proposal.file }), source = scan.files.find(x => x.path === proposal.file), found = source?.sheets.find(x => x.name === proposal.sheet);
+      if (!require("./sync/ai-sheet.cjs").canApprove({ proposal, project: p, owner: who()?.id, source, sheet: found }) || sheetProposals.get(token) !== proposal) throw fail("The source or its classification changed. Request a new suggestion.");
+      const latest = await get(id);
+      if (latest.updated !== p.updated || who()?.id !== proposal.owner || sheetProposals.get(token) !== proposal) throw fail("The project changed. Request a new suggestion.");
+      sheetProposals.delete(token);
+      const ref = path.basename(proposal.file) + "|" + proposal.sheet;
+      p.memory.sheets[ref] = proposal.kind;
+      const v = await save(p, p);
+      await W("reimport", v, { file: proposal.file }).catch(() => {});
+      log("AI sheet suggestion approved", proposal.file, "success", proposal.sheet + " = " + proposal.kind);
+      return { kind: proposal.kind };
     },
     "sync.mapping.decide": async ({ id, dest: d, source, column: c }) => {
       const p = await loaded(id), dn = dest(p, d), src = str(source, "column", 200), col = c === null || c === undefined ? null : str(c, "column", 120); if (col !== null && !p.sheets.find((x) => x.name === dn).columns.some((x) => x.name === col)) throw fail("This column does not exist in " + dn + ".");
@@ -186,6 +234,6 @@ function createSync({ dir, protect, access, jobs, ui, audit, emit, who, output, 
     },
     "sync.reveal": async ({ id, file }) => { const p = await loaded(id), f = V.absPath(file, "file"); const inside = (d) => d && require("./access.cjs").inside(d, f), ok = f === p.destination || p.sources.some((s) => inside(s.path)) || [p.backups, p.reports, p.destination && path.dirname(p.destination)].some(inside) || (await W("has", p, { file: f })); if (!ok) throw fail("This file is not part of the project."); ui.reveal(access.assertRead(fs.existsSync(f) ? f : path.dirname(f))); return true; },
   };
-  return { ops: Object.fromEntries(Object.entries(ops).map(([k, f]) => [k, ["sync", f]])), start: () => wake(), listen: () => wake().catch(() => 0), reset() { aiJob?.abort(); aiJob = null; active.clear(); engine.stop(); }, engine };
+  return { ops: Object.fromEntries(Object.entries(ops).map(([k, f]) => [k, ["sync", f]])), start: () => wake(), listen: () => wake().catch(() => 0), reset() { aiJob?.abort(); aiJob = null; sheetProposals.clear(); active.clear(); engine.stop(); }, engine };
 }
 module.exports = { createSync, TEMPLATES };
