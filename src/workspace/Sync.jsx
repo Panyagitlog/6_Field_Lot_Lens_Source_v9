@@ -32,7 +32,7 @@ function Projects({ s, create, open }) {
   return (
     <div className="c-page sy-home">
       <header className="sy-hero">
-        <div><h2>Excel Sync</h2><p>Combine many Excel workbooks into one workbook and keep it updated while people keep working in their files. Keep every sheet as it is, or build a checked SD and ASD master. Source workbooks are only read.</p>
+        <div><h2>MasterSync AI</h2><p>Combine many Excel workbooks into one workbook and keep it updated while people keep working in their files. Keep every sheet as it is, or build a checked SD and ASD master. Source workbooks are only read.</p>
           <div className="w-row"><button className="ctl primary" onClick={create}><Plus />New project</button></div></div>
         <Art name="sync-hero" width={300} />
       </header>
@@ -54,7 +54,7 @@ function Project({ id, view, go, s, back, edit }) {
   const rescan = () => { setScan((x) => ({ ...x, loading: true, error: "" })); ws("sync.scan", { id }).then((d) => setScan({ data: d, error: "", loading: false }), (e) => setScan({ data: null, error: e.message, loading: false })); };
   useEffect(() => { setScan({ data: null, error: "", loading: false }); }, [id]);
   useEffect(() => { if ((view === "workbooks" || view === "mapping") && !scan.data && !scan.loading && !scan.error) rescan(); }, [view, id]);
-  const patchSheet = (file, sheet, f) => setScan((x) => ({ ...x, data: { ...x.data, files: x.data.files.map((y) => (y.path !== file ? y : { ...y, sheets: y.sheets.map((z) => (z.name === sheet ? f(z) : z)) })) } }));
+  const patchSheet = (file, sheet, f) => setScan((x) => !x.data ? x : ({ ...x, data: { ...x.data, files: x.data.files.map((y) => (y.path !== file ? y : { ...y, sheets: y.sheets.map((z) => (z.name === sheet ? f(z) : z)) })) } }));
   const publish = (yes) => act("publish", async () => {
     try { const x = await ws("sync.publish", { id, ...(yes ? { force: true } : {}) }); ask(null); saved(x, "Published version " + (x?.version ?? "") + ": " + base(x?.file)); }
     catch (e) { if (e.code === "edited" || /edited|changed by hand/i.test(e.message)) ask(e.message); else throw e; }
@@ -91,7 +91,7 @@ function Project({ id, view, go, s, back, edit }) {
         <div key={view} className="sy-view">
           {view === "overview" && (combine ? <CombineOverview id={id} p={p} rev={rev} /> : <Overview id={id} rev={rev} go={go} />)}
           {view === "workbooks" && <Workbooks p={p} scan={scan} rescan={rescan} patch={(f, sh, x) => patchSheet(f, sh, (z) => ({ ...z, ...x }))} />}
-          {view === "mapping" && <Mapping p={p} scan={scan} rescan={rescan} patchMap={(f, sh, src, x) => patchSheet(f, sh, (z) => ({ ...z, mapping: (z.mapping || []).map((m) => (m.source === src ? { ...m, ...x } : m)) }))} />}
+          {view === "mapping" && <Mapping p={p} scan={scan} rescan={rescan} patchMap={(f, sh, dest, src, x) => patchSheet(f, sh, (z) => ({ ...z, mapping: (z.mapping || []).map((m) => m.dest === dest ? { ...m, columns: (m.columns || []).map(c => c.source === src ? { ...c, ...x } : c) } : m) }))} />}
           {view === "data" && <Preview p={p} rev={rev} />}
           {view === "live" && <Monitor id={id} project={p} status={status} publish={publish} busy={busy} act={act} />}
           {view === "issues" && <Exceptions id={id} rev={rev} />}
@@ -117,8 +117,8 @@ export default function SyncStudio({ target }) {
     else if (target.project) set({ project: target.project, view: target.view || "overview", mode: "" });
     else if (target.view) set((x) => ({ ...x, view: target.view, mode: "" }));
   }, [target]);
-  if (w.boot && !w.boot.permissions.sync) return <div className="c-page"><Blank art="offline" title="Excel Sync is not available">You do not have permission to use Excel Sync. Ask an administrator.</Blank></div>;
-  if (!s) return <div className="c-page">{r.error ? <Problem text={r.error} retry={r.reload} /> : <Loading rows={6} label="Opening Excel Sync" />}</div>;
+  if (w.boot && !w.boot.permissions.sync) return <div className="c-page"><Blank art="offline" title="MasterSync AI is not available">You do not have permission to use MasterSync AI. Ask an administrator.</Blank></div>;
+  if (!s) return <div className="c-page">{r.error ? <Problem text={r.error} retry={r.reload} /> : <Loading rows={6} label="Opening MasterSync AI" />}</div>;
   // A deep link to a view without a project opens the first project.
   const project = s.projects.some((x) => x.id === at.project) ? at.project : !at.project && at.view !== "overview" && s.projects[0] ? s.projects[0].id : "";
   const home = () => { set({ project: "", view: "overview", mode: "" }); r.reload(); };

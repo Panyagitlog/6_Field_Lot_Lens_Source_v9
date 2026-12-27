@@ -13,7 +13,7 @@ import { Avatar, ext, ShareDialog, useFileMenu, usePrefs } from "./connect/kit.j
 import { combo, bindings } from "./connect/keys.js";
 
 const SyncStudio = React.lazy(() => import("./Sync.jsx"));
-const TABS = [["chats", "Chats", MessagesSquare], ["files", "Shared Files", FolderOpen], ["tasks", "Tasks", ClipboardList], ["sync", "Excel Sync", FolderSync], ["news", "Announcements", Megaphone], ["activity", "Activity", Activity], ["settings", "Settings", Settings2]];
+const TABS = [["chats", "Chats", MessagesSquare], ["files", "Shared Files", FolderOpen], ["tasks", "Tasks", ClipboardList], ["sync", "MasterSync AI", FolderSync], ["news", "Announcements", Megaphone], ["activity", "Activity", Activity], ["settings", "Settings", Settings2]];
 
 /** Search across every conversation the employee belongs to. */
 function Finder({ first, close, tools, go }) {
@@ -109,7 +109,7 @@ export default function Connect({ input, handoff, crumb, user, settings }) {
       <span className="w-push w-row"><Status s={s} /><button className="ctl" onClick={() => show({ type: "find", q: "" })}><Search />Search</button></span>
     </header>
     {!s.online && s.ready !== undefined && <p className="c-offline" role="status"><CloudOff size={15} />{s.lastSync ? "You are reading the state of " + when(s.lastSync).toLowerCase() + "." : "The NAS has not been reached yet."} New messages are kept on this computer and sent when the NAS returns.</p>}
-    {tab === "chats" ? <Chats {...{ at, setAt, target: aimed, prefs, setPrefs, tools }} create={() => show({ type: "new" })} directory={() => show({ type: "people" })} /> : <div className="c-body-scroll" key={tab}>{tab === "files" ? <Library {...{ tools, prefs, setPrefs }} /> : tab === "tasks" ? <Tasks tools={tools} target={aimed} /> : tab === "sync" ? <Suspense fallback={<div className="c-page"><Loading rows={6} label="Opening Excel Sync" /></div>}><SyncStudio target={aimed} /></Suspense> : tab === "news" ? <News tools={tools} target={aimed} /> : tab === "activity" ? <Centre target={aimed} /> : <Prefs {...{ prefs, setPrefs }} />}</div>}
+    {tab === "chats" ? <Chats {...{ at, setAt, target: aimed, prefs, setPrefs, tools }} create={() => show({ type: "new" })} directory={() => show({ type: "people" })} /> : <div className="c-body-scroll" key={tab}>{tab === "files" ? <Library {...{ tools, prefs, setPrefs }} /> : tab === "tasks" ? <Tasks tools={tools} target={aimed} /> : tab === "sync" ? <Suspense fallback={<div className="c-page"><Loading rows={6} label="Opening MasterSync AI" /></div>}><SyncStudio target={aimed} /></Suspense> : tab === "news" ? <News tools={tools} target={aimed} /> : tab === "activity" ? <Centre target={aimed} /> : <Prefs {...{ prefs, setPrefs }} />}</div>}
     {files.node}
     {dialog?.type === "share" && <ShareDialog files={dialog.files} forward={dialog.forward} compose={dialog.compose} name={dialog.name} close={() => show(null)} />}
     {dialog?.type === "task" && <TaskDialog start={dialog.start} close={() => show(null)} />}

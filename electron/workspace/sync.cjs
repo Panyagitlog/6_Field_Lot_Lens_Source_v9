@@ -42,7 +42,8 @@ function sheet(s) {
   const m = V.isPlainObject(s.match) ? s.match : {}; return { name, match: { names: strs(m.names, "names"), programs: strs(m.programs, "programs"), exclude: strs(m.exclude, "exclude words") }, columns, key };
 }
 const obj = (v, n, max = 5000) => { if (v === undefined) return {}; if (!V.isPlainObject(v)) throw fail("Invalid " + n + "."); const e = Object.entries(v); if (e.length > max) throw fail(n + " has too many entries."); return e; };
-function createSync({ dir, protect, access, jobs, ui, audit, emit, who, output, workspace = () => "" }) {
+function createSync({ dir, protect, access, jobs, ui, audit, emit, who, output, workspace = () => "", ai = () => null }) {
+  let aiJob = null;
   const uid = () => crypto.createHash("sha256").update(who().id).digest("hex").slice(0, 24), root = () => path.join(dir, "sync", uid()), key = (id) => { if (!/^[0-9a-f-]{36}$/.test(str(id, "project", 36))) throw fail("Invalid project."); return id; };
   const home = (id) => path.join(root(), key(id)), place = (id) => path.join(home(id), "project.bin"), read = async (f) => { const b = await fsp.readFile(f); return JSON.parse(protect ? protect.open(b) : b.toString("utf8")); };
   const chain = new Map();
@@ -128,6 +129,23 @@ function createSync({ dir, protect, access, jobs, ui, audit, emit, who, output, 
       const p = await loaded(id), f = V.absPath(file, "file"), sh = str(s, "sheet", 200), k = kind === null || kind === "" ? "" : V.oneOf(kind, "kind", [...p.sheets.map((x) => x.name), "mixed", "irrelevant"]);
       const ref = path.basename(f) + "|" + sh; if (k) p.memory.sheets[ref] = k; else delete p.memory.sheets[ref]; const v = await save(p, p); await W("reimport", v, { file: f }).catch(() => {}); log("Sheet decision", f, "success", sh + " = " + (k || "automatic")); return true;
     },
+    "sync.ai.status": async () => { const mind = ai(); return { installed: !!mind?.installed(), model: mind?.model?.name || "" }; },
+    "sync.ai.suggest": async ({ id, file, sheet: sh, dest: d }) => {
+      const p = await loaded(id), dn = dest(p, d), f = V.absPath(file, "file"), name = str(sh, "sheet", 200);
+      const mind = ai(); if (!mind?.installed()) throw fail("The local AI is not installed. Open AI Legal Agent to download the shared model.", "AI_NOT_READY");
+      if (aiJob) throw fail("An AI mapping review is already running.", "AI_BUSY");
+      if (p.kind === "combine") throw fail("AI mapping is for projects with a destination schema.");
+      const controller = (aiJob = new AbortController()), timer = setTimeout(() => controller.abort(), 120000);
+      try {
+        // Read the selected source through the existing worker. Only column metadata enters the model.
+        const scan = await W("scan", p, { file: f }), found = scan.files.find(x => x.path === f)?.sheets.find(x => x.name === name);
+        const mapping = found?.mapping.find(x => x.dest === dn)?.columns;
+        if (!mapping) throw fail("Scan and classify this sheet before using AI mapping.");
+        if (controller.signal.aborted) throw fail("AI mapping cancelled.", "CANCELLED");
+        const suggestions = await require("./sync/ai-map.cjs").propose({ ai: mind, mapping, columns: p.sheets.find(x => x.name === dn).columns, memory: p.memory.mappings[dn] || {}, signal: controller.signal });
+        return { suggestions, model: mind.model?.name || "Local AI" };
+      } finally { clearTimeout(timer); if (aiJob === controller) aiJob = null; }
+    },
     "sync.mapping.decide": async ({ id, dest: d, source, column: c }) => {
       const p = await loaded(id), dn = dest(p, d), src = str(source, "column", 200), col = c === null || c === undefined ? null : str(c, "column", 120); if (col !== null && !p.sheets.find((x) => x.name === dn).columns.some((x) => x.name === col)) throw fail("This column does not exist in " + dn + ".");
       (p.memory.mappings[dn] ||= {})[src] = col; const v = await save(p, p); await W("reimport", v, { dest: dn, source: src }).catch(() => {}); log("Column decision", "", "success", dn + ": " + src + " = " + (col ?? "not used")); return true;
@@ -168,6 +186,6 @@ function createSync({ dir, protect, access, jobs, ui, audit, emit, who, output, 
     },
     "sync.reveal": async ({ id, file }) => { const p = await loaded(id), f = V.absPath(file, "file"); const inside = (d) => d && require("./access.cjs").inside(d, f), ok = f === p.destination || p.sources.some((s) => inside(s.path)) || [p.backups, p.reports, p.destination && path.dirname(p.destination)].some(inside) || (await W("has", p, { file: f })); if (!ok) throw fail("This file is not part of the project."); ui.reveal(access.assertRead(fs.existsSync(f) ? f : path.dirname(f))); return true; },
   };
-  return { ops: Object.fromEntries(Object.entries(ops).map(([k, f]) => [k, ["sync", f]])), start: () => wake(), listen: () => wake().catch(() => 0), reset() { active.clear(); engine.stop(); }, engine };
+  return { ops: Object.fromEntries(Object.entries(ops).map(([k, f]) => [k, ["sync", f]])), start: () => wake(), listen: () => wake().catch(() => 0), reset() { aiJob?.abort(); aiJob = null; active.clear(); engine.stop(); }, engine };
 }
 module.exports = { createSync, TEMPLATES };

@@ -1,9 +1,9 @@
-# Master Sync Studio (Excel Sync)
+# MasterSync AI (Excel Sync)
 
 Combines many company master workbooks into one `Combined_Master.xlsx` with one sheet per destination (SD and ASD in the
 built-in template) and keeps it up to date while files change in a local or NAS folder.
 
-Where: **DataHub Connect → Excel Sync** tab, or **Chats → Data Collection** (above Team). Permission: `sync` (Head Office by default,
+Where: **MasterSync AI** on Home, **DataHub Connect → MasterSync AI** tab, or **Chats → Data Collection** (above Team). Permission: `sync` (Head Office by default,
 Settings → policy). Ctrl+K lists projects.
 
 ## User guide
@@ -42,7 +42,7 @@ single writer, one transaction per source file) → `sync/publish.cjs` (ExcelJS,
   (`electron/workspace/sync/secret.cjs`). Each project has a random key sealed with Windows account protection (`db.key`).
   Everything returned to the screen, reports and the audit log shows Aadhaar masked (`XXXX XXXX 1234`). Format checks do not prove
   that an Aadhaar number belongs to the student.
-- No network, no AI service: matching is deterministic and local.
+- The import pipeline remains deterministic and local. Optional AI-assisted mapping runs through the existing on-device model (install it via AI Legal Agent on Windows). It sends only source headings and destination schema metadata, never workbook cells, to that local model. AI results are filtered against known destination IDs, previous decisions, semantic exclusions and one-to-one mappings. They are advisory: each must be explicitly approved, after which normal mapping, rules and publishing apply. No model is needed for normal sync.
 
 ## Limitations
 - Other student fields (names, mobile, dates) are stored unencrypted in the local database under the employee's profile; only

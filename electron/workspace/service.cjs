@@ -221,7 +221,7 @@ function createService({ dir, ui, identity, emit = () => {}, handoff = {}, prote
   const data = createData({ dir, protect, access, jobs, ui, audit, emit, who: () => who, output: () => outputDir(), ai: legal.ai });
 
   // Master Sync Studio. New projects are placed in the shared DataHub workspace while it answers.
-  const sync = createSync({ dir, protect, access, jobs, ui, audit, emit, who: () => who, output: () => outputDir(), workspace: () => config.workspace });
+  const sync = createSync({ dir, protect, access, jobs, ui, audit, emit, who: () => who, output: () => outputDir(), workspace: () => config.workspace, ai: legal.ai });
 
   // name: [permission or "" for any signed-in employee, handler]. "@admin" needs SUPER_ADMIN.
   const ops = {

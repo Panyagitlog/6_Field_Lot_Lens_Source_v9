@@ -28,6 +28,7 @@ const WhatsApp = React.lazy(() => import("./workspace/WhatsApp.jsx"));
 const LectureFlow = React.lazy(() => import("./workspace/LectureFlow.jsx"));
 const ExamTracker = React.lazy(() => import("./workspace/ExamTracker.jsx"));
 const Data = React.lazy(() => import("./workspace/Data.jsx"));
+const MasterSync = React.lazy(() => import("./workspace/Sync.jsx"));
 const Vox = React.lazy(() => import("./workspace/Vox.jsx"));
 const Legal = React.lazy(() => import("./workspace/Legal.jsx"));
 const ShareDialog = React.lazy(() => import("./workspace/connect/kit.jsx").then((m) => ({ default: m.ShareDialog })));
@@ -74,7 +75,7 @@ function getDisplayName(auth) {
 ========================================= */
 
 // New applications keep running jobs in the background, so leaving them needs no confirmation.
-const BACKGROUND = ["compress", "studio", "datahub", "connect", "whatsapp", "lectureflow", "exam", "legal", "vox", "data"];
+const BACKGROUND = ["compress", "studio", "datahub", "connect", "whatsapp", "lectureflow", "exam", "legal", "vox", "data", "sync"];
 // Applications whose saved files can be offered for sharing.
 const SAVES = ["checker", "extraction", "certi", "sort", "payslip", "letter", "ojt", "sidh", "split"];
 const OWN_GUARD = ["checker", "extraction", "payslip", ...BACKGROUND];
@@ -279,6 +280,7 @@ function WorkspaceShell({ auth, light, theme, setTheme, look, setLook, density, 
     : application === "exam" ? <ExamTracker light={light} />
     : application === "vox" ? <Vox input={input} light={light} />
     : application === "data" ? <Data input={input} crumb={setCrumb} />
+    : application === "sync" ? <MasterSync target={input} />
     : application === "legal" ? <Legal input={input} />
     : application ? <Workbench {...{ id: application, light, setBusy, frame, setRows, setStatus, incoming: input?.incoming }} />
     : admin === "audit" ? <AuditPage />

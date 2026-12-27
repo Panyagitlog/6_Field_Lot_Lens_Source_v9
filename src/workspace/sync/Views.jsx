@@ -44,7 +44,7 @@ export function Workbooks({ p, scan, rescan, patch }) {
   if (scan.error) return <Problem text={scan.error} retry={rescan} />;
   if (!scan.data) return scan.loading ? <Loading rows={6} label="Reading the source workbooks" /> : <Blank art="sync-empty" title="Read the source folders" action={<button className="ctl primary" onClick={rescan}><ScanSearch />Scan now</button>}>See every workbook and how its sheets are recognised.</Blank>;
   if (!files.length) return <Blank art="sync-empty" title="No workbook found" action={<button className="ctl" onClick={rescan}><RefreshCw />Scan again</button>}>Check the source folders in Settings. Temporary files (~$) and the master workbook are skipped.</Blank>;
-  const decide = (s, kind) => act("d", async () => { await ws("sync.sheet.decide", { id: p.id, file: f.path, sheet: s.name, kind }); patch(f.path, s.name, { kind, confidence: 1, decided: true }); notify(s.name + ": " + (kind === "review" ? "marked for review" : "saved as " + kind) + ". Used for later imports too.", { tone: "success" }); });
+  const decide = (s, kind) => act("d", async () => { await ws("sync.sheet.decide", { id: p.id, file: f.path, sheet: s.name, kind }); patch(f.path, s.name, { kind, confidence: 1, decided: true }); rescan(); notify(s.name + ": " + (kind === "review" ? "marked for review" : "saved as " + kind) + ". Used for later imports too.", { tone: "success" }); });
   return (
     <div className="sy-side">
       <Box title={count(files.length, "workbook")} className="sy-files" actions={<button className="ctl quiet" disabled={scan.loading} onClick={rescan}><RefreshCw className={scan.loading ? "spin" : ""} />Scan again</button>}>
@@ -71,20 +71,28 @@ export function Workbooks({ p, scan, rescan, patch }) {
 export function Mapping({ p, scan, rescan, patchMap }) {
   const list = useMemo(() => (scan.data?.files || []).flatMap((f) => (f.sheets || []).filter((s) => s.kind && s.kind !== "irrelevant").map((s) => ({ f, s, k: f.path + "|" + s.name }))), [scan.data]);
   const [at, choose] = useState(""), [busy, act] = useAction(), { notify } = useShell(), cur = list.find((x) => x.k === at) || list[0];
-  const [dest, setDest] = useState(""), names = sheetNames(p);
-  useEffect(() => { setDest(cur && names.includes(cur.s.kind) ? cur.s.kind : names[0] || ""); }, [cur?.k]);
+  const [dest, setDest] = useState(""), names = sheetNames(p), [aiResult, setAiResult] = useState(null), ai = useLoad(() => ws("sync.ai.status"), []);
+  useEffect(() => { setDest(cur && names.includes(cur.s.kind) ? cur.s.kind : cur?.s.mapping?.[0]?.dest || names[0] || ""); }, [cur?.k, cur?.s.kind]);
   if (scan.error) return <Problem text={scan.error} retry={rescan} />;
   if (!scan.data) return scan.loading ? <Loading rows={6} label="Reading the source workbooks" /> : <Blank art="sync-empty" title="Read the source folders first" action={<button className="ctl primary" onClick={rescan}><ScanSearch />Scan now</button>}>Column mapping is suggested for every relevant sheet.</Blank>;
   if (!cur) return <Blank art="sync-empty" title="No relevant sheet">Classify sheets in Workbooks first.</Blank>;
-  const map = cur.s.mapping || [], cols = (p.sheets || []).find((s) => s.name === dest)?.columns || [], review = map.filter((m) => m.review);
-  const decide = (m, column) => act("m", async () => { await ws("sync.mapping.decide", { id: p.id, dest, source: m.source, column: column || null }); patchMap(cur.f.path, cur.s.name, m.source, { dest: column || null, confidence: 1, review: false }); });
+  const map = (cur.s.mapping || []).find(x => x.dest === dest)?.columns || [], cols = (p.sheets || []).find((s) => s.name === dest)?.columns || [], review = map.filter((m) => m.review);
+  const scope = JSON.stringify([p.id, cur.k, dest]), result = aiResult?.scope === scope ? aiResult : null;
+  const suggest = () => act("ai", async () => { setAiResult(null); const r = await ws("sync.ai.suggest", { id: p.id, file: cur.f.path, sheet: cur.s.name, dest }); setAiResult({ ...r, scope }); });
+  const decide = (m, column) => act("m", async () => { await ws("sync.mapping.decide", { id: p.id, dest, source: m.source, column: column || null }); patchMap(cur.f.path, cur.s.name, dest, m.source, { dest: column || null, confidence: 1, review: false, reason: "Approved by employee" }); setAiResult(null); });
   return (
     <div className="sy-stack">
       <div className="w-row">
-        <Field label="Sheet"><Pick value={cur.k} list={list.map((x) => [x.k, (x.f.name || base(x.f.path)) + " · " + x.s.name + ((x.s.mapping || []).some((m) => m.review) ? " (needs review)" : "")])} onChange={choose} /></Field>
+        <Field label="Sheet"><Pick value={cur.k} list={list.map((x) => [x.k, (x.f.name || base(x.f.path)) + " · " + x.s.name + ((x.s.mapping || []).some(m => m.columns?.some(c => c.review)) ? " (needs review)" : "")])} onChange={choose} /></Field>
         {cur.s.kind === "mixed" && <Field label="Destination sheet"><Pick value={dest} list={names} onChange={setDest} /></Field>}
-        <span className="w-push w-row">{review.length > 0 && <button className="ctl" disabled={!!busy} onClick={() => act("all", async () => { for (const m of review.filter((x) => x.dest)) { await ws("sync.mapping.decide", { id: p.id, dest, source: m.source, column: m.dest }); patchMap(cur.f.path, cur.s.name, m.source, { confidence: 1, review: false }); } notify("Suggestions approved.", { tone: "success" }); })}><Check />Approve {count(review.filter((x) => x.dest).length, "suggestion")}</button>}</span>
+        <span className="w-push w-row">{review.length > 0 && <button className="ctl" disabled={!!busy} onClick={() => act("all", async () => { for (const m of review.filter((x) => x.dest)) { await ws("sync.mapping.decide", { id: p.id, dest, source: m.source, column: m.dest }); patchMap(cur.f.path, cur.s.name, dest, m.source, { confidence: 1, review: false }); } setAiResult(null); notify("Suggestions approved.", { tone: "success" }); })}><Check />Approve {count(review.filter((x) => x.dest).length, "suggestion")}</button>}</span>
       </div>
+      <Box title="Local AI mapping assistant" actions={<button className="ctl primary" disabled={!!busy || !map.length || !ai.data?.installed} onClick={suggest}>{busy === "ai" ? "Analyzing…" : "Suggest mappings with AI"}</button>}>
+        <p className="w-muted">{ai.data?.installed ? "AI examines unresolved column headings and the destination schema on this computer. It never receives cell values. Review each recommendation before applying it." : "Install the shared local model in AI Legal Agent, then return here. Standard mapping still works without AI."}</p>
+        {result && (result.suggestions.length ? <div className="w-table"><table aria-label="AI mapping suggestions"><thead><tr><th>Source column</th><th>Suggested destination</th><th>Review</th></tr></thead><tbody>
+          {result.suggestions.map(s => <tr key={s.source}><td>{s.source}</td><td>{s.column}</td><td><button className="ctl" disabled={!!busy || !map.some(m => m.source === s.source && (!m.dest || m.review)) || map.some(m => m.source !== s.source && m.dest === s.column)} onClick={() => decide(s, s.column)}><Check />Approve</button></td></tr>)}
+        </tbody></table><p className="w-muted">Model: {result.model}. Suggestions are not saved until approved. Approval refreshes the mapping; request further suggestions when ready.</p></div> : <p role="status">No additional unambiguous suggestion was returned.</p>)}
+      </Box>
       <Box title={"Columns of " + cur.s.name + " → " + dest}>
         {!map.length ? <p className="w-muted">No mapping was suggested for this sheet.</p> : (
           <div className="w-table"><table aria-label="Column mapping">

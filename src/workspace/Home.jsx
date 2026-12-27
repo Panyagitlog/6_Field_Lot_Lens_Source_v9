@@ -17,7 +17,7 @@ export function useAvailability() {
   const can = w.boot?.permissions,
     nas = w.health?.checks.find((c) => c.id === "nas");
   return (id) => {
-    const need = { compress: "compress", studio: "studio", datahub: "hubRead" }[id];
+    const need = { compress: "compress", studio: "studio", datahub: "hubRead", sync: "sync" }[id];
     if (need && w.error) return ["error", "Not available", w.error];
     if (need && !w.boot) return ["busy", "Checking", ""];
     if (need && !can[need]) return ["error", "No permission", "Ask an administrator for access."];
