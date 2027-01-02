@@ -76,6 +76,10 @@ const fields = [
   ["company", "Company Name", "issuer"],
   ["address", "Company Address", "address"],
   ["logo", "Company Logo", "logo"],
+  ["payable", "Total Earnings Payable", "Total Payable"],
+  ["earned", "Total Earnings Earned", "Total Earned"],
+  ["deductions", "Total Deductions", "Deductions"],
+  ["net", "Net Pay Amount", "Net Pay"],
 ];
 const required = [
   "code",
@@ -183,9 +187,6 @@ function check(raw, id, logos) {
       id,
       raw,
       issues,
-      payable: 0,
-      earned: 0,
-      deductions: 0,
       adds: [],
       subs: [],
     };
@@ -237,20 +238,17 @@ function check(raw, id, logos) {
       if (a === null)
         issues.push("Enter earned amount " + i + " (use 0 if unpaid)");
       r.adds.push([clean(raw["e" + i + "n"]) || earnings[i - 1], p, a]);
-      r.payable += p ?? 0;
-      r.earned += a ?? 0;
     }
     if (d !== null || clean(raw["d" + i + "n"])) {
       if (d === null) issues.push("Enter deduction amount " + i);
       r.subs.push([clean(raw["d" + i + "n"]) || deductions[i - 1], d]);
-      r.deductions += d ?? 0;
     }
   }
   if (!r.adds.length) issues.push("Missing earnings");
-  r.net = r.earned - r.deductions;
-  if (r.net < 0) issues.push("Deductions exceed earnings");
-  if (Math.max(r.payable, r.earned, r.deductions) > 99999999999)
-    issues.push("Total exceeds supported range");
+  for (const key of ["payable", "earned", "deductions", "net"]) {
+    if (!clean(raw[key])) issues.push("Enter " + labels[key]);
+    r[key] = amt(key);
+  }
   r.status = issues.length ? "Invalid" : "Ready";
   return r;
 }
@@ -399,6 +397,10 @@ function sample(i) {
     d2a: "100",
     d3n: "EDUCATION FEE",
     d3a: "300",
+    payable: "19334",
+    earned: String(23538 + ((i * 43) % 3600)),
+    deductions: "500",
+    net: String(23038 + ((i * 43) % 3600)),
   };
 }
 const modes = [

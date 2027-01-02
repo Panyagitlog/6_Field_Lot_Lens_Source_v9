@@ -18,10 +18,26 @@ async function reachable(root, ms = 4000) {
   const on = await Promise.race([ask, new Promise((ok) => (t = setTimeout(ok, ms, false)))]); clearTimeout(t); return on;
 }
 /** Every workbook below the root. Folders that cannot be listed are named, not silently skipped. */
-async function list(root, recursive, skip, out = { files: [], folders: 0, errors: [] }) {
+async function list(root, recursive, skip, out = { files: [], folders: 0, errors: [] }, masterInput = false, documents = false) {
   let ents; try { ents = await fsp.readdir(root, { withFileTypes: true }); } catch (e) { out.errors.push({ path: root, code: e.code }); return out; }
   out.folders++;
-  for (const e of ents) { const p = path.join(root, e.name); if (skip(p)) continue; if (e.isDirectory()) { if (recursive) await list(p, true, skip, out); } else if (e.isFile() && BOOKS.has(path.extname(e.name).toLowerCase())) out.files.push(p); }
+  if (masterInput && recursive) {
+    const key = (name) => name.toLowerCase().replace(/[ _-]+/g, "");
+    const combined = (name) => ["excelcombined", "pdfcombined", "combinedexcel", "combinedpdf"].includes(key(name));
+    const dirs = ents.filter((e) => e.isDirectory());
+    const preferred = dirs.filter((e) => combined(e.name));
+    if (!combined(path.basename(root))) {
+      if (preferred.length) ents = preferred;
+      else if (key(path.basename(root)) !== "output") {
+        const output = dirs.find((e) => key(e.name) === "output");
+        if (output) {
+          const folder = path.join(root, output.name);
+          return skip(folder) ? out : list(folder, true, skip, out, true, documents);
+        }
+      }
+    }
+  }
+  for (const e of ents) { const p = path.join(root, e.name); if (skip(p)) continue; if (e.isDirectory()) { if (recursive) await list(p, true, skip, out, false, documents); } else if (e.isFile() && (BOOKS.has(path.extname(e.name).toLowerCase()) || (documents && /\.pdf$/i.test(e.name)))) out.files.push(p); }
   return out;
 }
 /** Size, time and a SHA-256 of the first and last megabyte plus the size: cheap, and it survives a rename. */
@@ -35,14 +51,14 @@ const stat = (f) => fsp.stat(f).then((s) => ({ size: s.size, mtime: Math.round(s
  * Compares the folders with what is known. `known` maps path → { size, mtime, print, status, root }.
  * Returns what changed. Files on a root that does not answer are "offline", never removed.
  */
-async function scan(project, known, { settle = 1000, extra = [] } = {}) {
+async function scan(project, known, { settle = 1000, extra = [], masterInput = false, documents = false } = {}) {
   const skip = ignorer(project, extra), out = { changed: [], renamed: [], removed: [], offline: [], back: [], waiting: [], unreadable: [], folders: 0, roots: [] };
   const seen = new Set();
   for (const src of project.sources || []) {
     const root = path.resolve(src.path), on = await reachable(root);
     out.roots.push({ path: root, online: on });
     if (!on) { for (const [p, k] of known) if (under(root, p) && k.status !== "offline" && k.status !== "missing") out.offline.push(p); for (const p of known.keys()) if (under(root, p)) seen.add(low(p)); continue; }
-    const l = await list(root, src.recursive !== false, skip); out.folders += l.folders; out.unreadable.push(...l.errors);
+    const l = await list(root, src.recursive !== false, skip, undefined, masterInput, documents); out.folders += l.folders; out.unreadable.push(...l.errors);
     const first = new Map();
     for (const f of l.files) { if (seen.has(low(f))) continue; seen.add(low(f)); const s = await stat(f); if (s.error) continue; const k = known.get(f); if (k && k.size === s.size && k.mtime === s.mtime && k.status !== "missing") { if (k.status === "offline") out.back.push(f); continue; } first.set(f, { ...s, root }); }
     if (first.size && settle) await new Promise((r) => setTimeout(r, settle));

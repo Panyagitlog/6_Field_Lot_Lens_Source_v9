@@ -10,6 +10,24 @@ const fs = require("node:fs/promises"),
   os = require("node:os"),
   path = require("node:path");
 const { readBook, mapBook } = require("../../electron/payroll/excel.cjs");
+test("namespace-prefixed XLSX retains manual totals and leading zeros", async (t) => {
+  const { writeBook } = require("../../electron/payroll/excel.cjs");
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "payroll-prefix-"));
+  t.after(() => fs.rm(tmp, { recursive: true, force: true }));
+  const file = path.join(tmp, "prefixed.xlsx");
+  const raw = { ...sample(0), net: 12.34, deductions: 0 };
+  await writeBook(file, [raw], "input");
+  const zip = await require("jszip").loadAsync(await fs.readFile(file));
+  for (const part of ["xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml"]) {
+    const xml = await zip.file(part).async("string");
+    zip.file(part, xml.replace(/<(\/?)(\w+)/g, "<$1x:$2").replace("xmlns=", "xmlns:x="));
+  }
+  await fs.writeFile(file, await zip.generateAsync({ type: "nodebuffer" }));
+  const imported = await readBook(file);
+  const [row] = validate(mapBook(imported, 0, imported.sheets[0].mapping));
+  assert.equal(row.status, "Ready");
+  assert.deepEqual([row.code, row.net, row.deductions], ["000001", 1234, 0]);
+});
 for (const count of [1, 100, 1000, 10000]) {
   test(
     "Exact batch totals and leading zero codes for " + count + " rows",
@@ -23,6 +41,7 @@ for (const count of [1, 100, 1000, 10000]) {
         d1a: "0.09",
         d2a: "0",
         d3a: "0",
+        net: "123456.80",
       }));
       const verified = validate(input),
         totals = summary(verified);

@@ -1,0 +1,37 @@
+.ll-gift {
+  --silk: #870019, #ea0029 13%, #ff5465 26%, #ee0027 44%, #ae001b 86%, #f42d42;
+  --ribbon-width: clamp(10px, 4.5cqw, 16px);
+  --ribbon-height: clamp(8px, 3.5cqw, 12px);
+  --bow-width: clamp(48px, 24cqw, 82px);
+  --shine-duration: .85s;
+  --glint-duration: .75s;
+  container-type: inline-size; position: relative; isolation: isolate; overflow: hidden;
+  min-height: 130px; min-width: 0; align-self: stretch; border-radius: 12px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge), 0 4px 14px #00000012;
+  cursor: default; user-select: none; transition: transform .2s ease, box-shadow .2s ease;
+}
+.ll-gift:hover { transform: translateY(-2px); background: var(--raise); box-shadow: inset 0 0 0 1px var(--edge), 0 8px 20px #0000001a; }
+.ll-wrap, .ll-gift::after { position: absolute; inset: 0; pointer-events: none; }
+.ll-wrap::before, .ll-wrap::after { content: ""; position: absolute; box-shadow: 0 3px 6px #64001470; }
+.ll-wrap::before { left: 22%; top: 0; bottom: 0; width: var(--ribbon-width); transform: translateX(-50%); background: linear-gradient(90deg, var(--silk)); }
+.ll-wrap::after { left: 0; right: 0; top: 60%; height: var(--ribbon-height); background: linear-gradient(var(--silk)); }
+.ll-gift strong { position: absolute; left: 37%; right: 3%; bottom: 46%; text-align: center; color: var(--ink); font: 750 clamp(14px, 7.6cqw, 32px) / 1.15 system-ui, sans-serif; letter-spacing: -.045em; }
+.ll-bow { position: absolute; left: 22%; top: 66%; width: var(--bow-width); aspect-ratio: 2; transform: translate(-50%, -50%) rotate(-9deg); filter: drop-shadow(0 6px 5px #58001488); z-index: 1; transition: transform .42s cubic-bezier(.2, 1.7, .4, 1); }
+.ll-bow i, .ll-bow b, .ll-bow i::before, .ll-bow i::after { position: absolute; display: block; }
+.ll-bow i { inset: 0 50% 0 0; }
+.ll-bow i:nth-child(2) { transform: scaleX(-1); left: 50%; right: 0; }
+.ll-bow i::before { content: ""; inset: 48% 6% -40% 26%; clip-path: polygon(72% 0, 100% 9%, 69% 100%, 44% 72%, 0 84%); background: linear-gradient(115deg, var(--silk)); }
+.ll-bow i::after { content: ""; inset: 0 0 24% 5%; transform: skewY(17deg); border-radius: 45% 85% 22% 50%; background: radial-gradient(ellipse 59% 25% at 63% 76%, #640010 12%, #b50021 65%, transparent 72%), linear-gradient(120deg, #930018, #ff2445 25%, #ff8790 36%, #fd0027 53%, #99001c 85%); box-shadow: inset 1px 1px 2px #ffb8ad99; }
+.ll-bow b { inset: 34% 41% 29%; border-radius: 30%; background: linear-gradient(95deg, var(--silk)); box-shadow: 0 2px 4px #63000b88; }
+.ll-wrap span { position: absolute; color: #ffefbd; left: 8%; top: 11%; font-size: 17px; }
+.ll-wrap span:nth-of-type(2) { left: 89%; top: 9%; font-size: 12px; }
+.ll-wrap span:last-child { left: 77%; top: 80%; font-size: 14px; }
+.ll-gift::after { content: ""; z-index: 2; transform: translateX(-110%); background: linear-gradient(110deg, transparent 34%, #fff4 49%, transparent 62%); }
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .ll-gift:hover::after { animation: ll-shine var(--shine-duration) ease-out; }
+  .ll-gift:hover .ll-bow { transform: translate(-50%, -50%) rotate(4deg) scale(1.08); }
+  .ll-gift:hover span { animation: ll-glint var(--glint-duration) ease-in-out; }
+}
+@keyframes ll-shine { to { transform: translateX(110%); } }
+@keyframes ll-glint { 50% { transform: scale(1.5) rotate(45deg); } }

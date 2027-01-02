@@ -60,7 +60,7 @@ function reply(url) {
     };
   if (p === "/auth/v1/user") return user;
   if (p.includes("lotlens_user_access"))
-    return [{ role: "HO", is_active: true }];
+    return [{ role: "HO", is_active: true, allowed_apps: null }];
   if (p.includes("/rest/v1/users"))
     return [{ name: "Pranav Phalke", status: "ACTIVE" }];
   if (p.includes("lotlens-update-check")) return { release: null };

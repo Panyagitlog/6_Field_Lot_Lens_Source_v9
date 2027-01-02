@@ -12,7 +12,7 @@ import { combo, readKeys } from "./workspace/connect/keys.js";
 import { Pop, Shell } from "./workspace/parts.jsx";
 import { createWorkspace, isActive, recentFiles, useWorkspace, when, ws, Ws } from "./workspace/ws.js";
 import Home, { Health, RecentFiles } from "./workspace/Home.jsx";
-import Settings, { Choice, THEMES, STYLES, STYLE_NAMES } from "./workspace/Settings.jsx";
+import Settings, { Choice, THEMES, StyleChoice, STYLE_NAMES } from "./workspace/Settings.jsx";
 import { api } from "./services/api.js";
 import { supabase } from "./services/supabase.js";
 import "./styles/application-selector.css";
@@ -28,6 +28,8 @@ const WhatsApp = React.lazy(() => import("./workspace/WhatsApp.jsx"));
 const LectureFlow = React.lazy(() => import("./workspace/LectureFlow.jsx"));
 const ExamTracker = React.lazy(() => import("./workspace/ExamTracker.jsx"));
 const Data = React.lazy(() => import("./workspace/Data.jsx"));
+const MasterSync = React.lazy(() => import("./workspace/Sync.jsx"));
+const VoiceStudio = React.lazy(() => import("./applications/vox-studio/Studio.tsx"));
 const Vox = React.lazy(() => import("./workspace/Vox.jsx"));
 const Legal = React.lazy(() => import("./workspace/Legal.jsx"));
 const ShareDialog = React.lazy(() => import("./workspace/connect/kit.jsx").then((m) => ({ default: m.ShareDialog })));
@@ -74,7 +76,7 @@ function getDisplayName(auth) {
 ========================================= */
 
 // New applications keep running jobs in the background, so leaving them needs no confirmation.
-const BACKGROUND = ["compress", "studio", "datahub", "connect", "whatsapp", "lectureflow", "exam", "legal", "vox", "data"];
+const BACKGROUND = ["compress", "studio", "datahub", "connect", "whatsapp", "lectureflow", "exam", "legal", "vox", "vox_studio", "data", "sync"];
 // Applications whose saved files can be offered for sharing.
 const SAVES = ["checker", "extraction", "certi", "sort", "payslip", "letter", "ojt", "sidh", "split"];
 const OWN_GUARD = ["checker", "extraction", "payslip", ...BACKGROUND];
@@ -112,6 +114,13 @@ function WorkspaceShell({ auth, light, theme, setTheme, look, setLook, density, 
     guard = useRef(null);
   const isAdmin = auth.role === "SUPER_ADMIN",
     admin = isAdmin && view.startsWith("admin:") ? view.slice(6) : "";
+  const assigned = useMemo(() => isAdmin || auth.allowedApps === null ? catalog :
+    catalog.filter(([id]) => Array.isArray(auth.allowedApps) && auth.allowedApps.includes(id)), [isAdmin, auth.allowedApps]);
+  const surprises = useMemo(() => isAdmin ? [] : assigned.filter(([id]) =>
+    auth.surpriseApps?.includes(id)).map(([id]) => id), [assigned, isAdmin, auth.surpriseApps]);
+  const apps = useMemo(() => isAdmin ? assigned : assigned.filter(([id]) =>
+    !auth.surpriseApps?.includes(id)), [assigned, isAdmin, auth.surpriseApps]);
+  const permits = (id) => apps.some(([key]) => key === id);
   const update = useSoftwareUpdates({ auto: auth.role === "HO" && !application && !admin });
   const name = getDisplayName(auth),
     displayAuth = { ...auth, profile: { ...auth.profile, name } };
@@ -191,6 +200,7 @@ function WorkspaceShell({ auth, light, theme, setTheme, look, setLook, density, 
   const leave = async (next = null, target = "home", fromChild = false, data = null) => {
     search(false);
     setPop("");
+    if (next && !permits(next)) { tell("This application is not assigned to you."); return false; }
     if (navigating.current) return false;
     // Looking at activity must not close the work in progress, so it opens beside it.
     if (application && !next && target === "activity") { setPeek(true); return true; }
@@ -206,7 +216,7 @@ function WorkspaceShell({ auth, light, theme, setTheme, look, setLook, density, 
     try {
       if (application) { await api.workspace(false); await api.setDirty(false); }
       if (next) {
-        await api.workspace(true);
+        await api.workspace(true, next);
         save("recent", [next, ...recent.filter((x) => x !== next)].slice(0, 6), rec);
         feed.event(appName(next), "open", next);
       }
@@ -233,10 +243,10 @@ function WorkspaceShell({ auth, light, theme, setTheme, look, setLook, density, 
     window.location.reload();
   };
   const open = (id, data = null) => leave(id, "home", false, data);
-  Object.assign(latest.current, { open, application, user: auth.user.id, connect: !!w.boot?.permissions.connect });
+  Object.assign(latest.current, { open, application, user: auth.user.id, connect: !!(permits("connect") && w.boot?.permissions.connect) });
   /** Share from any application. The dialog shows files and recipients before anything is copied. */
   const [sharing, setSharing] = useState(null);
-  const share = w.boot?.permissions.connect && w.boot.config.workspace ? (list) => setSharing(list) : null;
+  const share = (permits("connect") && w.boot?.permissions.connect) && w.boot.config.workspace ? (list) => setSharing(list) : null;
   const shareResults = async () => {
     try {
       const list = await ws("connect.results", { app: application });
@@ -267,7 +277,8 @@ function WorkspaceShell({ auth, light, theme, setTheme, look, setLook, density, 
   const common = { ...theming, auth: displayAuth, version: update.version, onTheme: theming.toggle, onUpdates: () => leave(null, "settings"), busy: busy || !!admin || update.busy || !!application || running > 0 };
   const shared = { guard, setBusy, auth: displayAuth, accountSlot, accountProps: common, onBack: back, incoming: input?.incoming };
   const panel =
-    application === "checker" ? <Workspace {...shared} />
+    application && !permits(application) ? <section className="w-page"><h2>Application locked</h2><button className="ctl" onClick={back}>Return home</button></section>
+    : application === "checker" ? <Workspace {...shared} />
     : application === "extraction" ? <ExtractionPage {...shared} />
     : application === "bulk-mail" ? <BulkMailEmbed onBack={back} light={light} />
     : application === "compress" ? <Compress key={input?.files?.length || 0} input={input} />
@@ -277,15 +288,16 @@ function WorkspaceShell({ auth, light, theme, setTheme, look, setLook, density, 
     : application === "whatsapp" ? <WhatsApp input={input} guard={guard} />
     : application === "lectureflow" ? <LectureFlow input={input} />
     : application === "exam" ? <ExamTracker light={light} />
-    : application === "vox" ? <Vox input={input} light={light} />
+    : application === "vox_studio" ? <VoiceStudio light={light} /> : application === "vox" ? <Vox input={input} light={light} />
     : application === "data" ? <Data input={input} crumb={setCrumb} />
+    : application === "sync" ? <MasterSync target={input} />
     : application === "legal" ? <Legal input={input} />
     : application ? <Workbench {...{ id: application, light, setBusy, frame, setRows, setStatus, incoming: input?.incoming }} />
     : admin === "audit" ? <AuditPage />
     : ADMIN_TAB[admin] ? <ReleaseAdmin key={admin} start={ADMIN_TAB[admin]} onBack={back} />
     : view === "activity" ? <ActivityPage feed={{ live }} />
     : view === "settings" || view === "policy" ? <Settings key={view} section={view === "policy" ? "policy" : ""} admin={isAdmin} {...{ theme, setTheme, look, setLook, density, setDensity, reduce, setReduce: (v) => save("motionOff", v, setReduce), update }} />
-    : <Home {...{ name, favs, star, recent, go: open, handoff, search: () => search(true), listMode, setListMode: (v) => save("listMode", v, listLayout), only: view === "applications", files, openFile, showActivity: () => leave(null, "activity") }} />;
+     : <Home surprises={surprises} announcement={auth.announcement} catalog={apps} permits={permits} {...{ name, favs, star, recent, look, go: open, handoff, search: () => search(true), listMode, setListMode: (v) => save("listMode", v, listLayout), only: view === "applications", files, openFile, showActivity: () => leave(null, "activity") }} />;
   const place = active ? active[1] : admin ? adminTools.find((t) => t[0] === admin)[1] : { applications: "Applications", activity: "Activity", settings: "Settings", policy: "Settings" }[view];
   const popup = (id) => ({ open: pop === id, setOpen: (v) => setPop(v ? id : "") });
   const link = (id, text, Icon, extra) => <button className="w-top" aria-current={!application && view === id ? "page" : undefined} title={text} onClick={() => leave(null, id)}><Icon size={17} /><span>{text}</span>{extra}</button>;
@@ -298,22 +310,22 @@ function WorkspaceShell({ auth, light, theme, setTheme, look, setLook, density, 
             <nav aria-label="Main">
               {link("home", "Home", House)}
               <Pop label="Applications" text="Applications" icon={LayoutGrid} wide {...popup("apps")}>
-                <div className="w-apps">{catalog.map(([id, n]) => <button key={id} aria-current={application === id ? "page" : undefined} onClick={() => open(id)}><AppIcon id={id} size={30} />{n}</button>)}</div>
+                <div className="w-apps">{apps.map(([id, n]) => <button key={id} aria-current={application === id ? "page" : undefined} onClick={() => open(id)}><AppIcon id={id} size={30} />{n}</button>)}</div>
                 <button className="ctl quiet" onClick={() => leave(null, "applications")}>View all applications</button>
               </Pop>
-              <Pop label="Recent files" text="Recent" icon={Clock3} {...popup("recent")}><h3>Recent files</h3><RecentFiles files={files} onOpen={openFile} />{files.get().length > 0 && <button className="ctl quiet" onClick={files.clear}>Clear list</button>}</Pop>
+              {permits("datahub") && <Pop label="Recent files" text="Recent" icon={Clock3} {...popup("recent")}><h3>Recent files</h3><RecentFiles files={files} onOpen={openFile} />{files.get().length > 0 && <button className="ctl quiet" onClick={files.clear}>Clear list</button>}</Pop>}
               {link("activity", "Activity", Activity, (busy || running > 0) && <em aria-label={(running || 1) + " active"}>{running || 1}</em>)}
               {isAdmin && <Pop label="Administration" text="Admin" icon={ShieldCheck} {...popup("admin")}><h3>Administration</h3><div className="w-apps one">{adminTools.map(([id, n]) => <button key={id} aria-current={admin === id ? "page" : undefined} onClick={() => leave(null, "admin:" + id)}><AppIcon id={id} size={30} />{n}</button>)}</div></Pop>}
             </nav>
-            {w.lfLive && <button className="w-top ll-lecture" title={"LectureFlow: " + w.lfLive.name + " is running. Open Live Studio."} aria-label={"Lecture running: " + w.lfLive.name + ". Open Live Studio"} onClick={() => open("lectureflow", { tab: "live" })} style={{ gap: 7, maxWidth: 260, border: "1px solid color-mix(in srgb, #e5484d 45%, transparent)", borderRadius: 999, paddingInline: 10 }}><i aria-hidden style={{ width: 8, height: 8, borderRadius: "50%", background: "#e5484d", flex: "none" }} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }}>{w.lfLive.recording ? "REC" : "LIVE"} · {w.lfLive.name}</span></button>}
+            {permits("lectureflow") && w.lfLive && <button className="w-top ll-lecture" title={"LectureFlow: " + w.lfLive.name + " is running. Open Live Studio."} aria-label={"Lecture running: " + w.lfLive.name + ". Open Live Studio"} onClick={() => open("lectureflow", { tab: "live" })} style={{ gap: 7, maxWidth: 260, border: "1px solid color-mix(in srgb, #e5484d 45%, transparent)", borderRadius: 999, paddingInline: 10 }}><i aria-hidden style={{ width: 8, height: 8, borderRadius: "50%", background: "#e5484d", flex: "none" }} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }}>{w.lfLive.recording ? "REC" : "LIVE"} · {w.lfLive.name}</span></button>}
             <button className={"ll-find" + (!application && view === "home" ? " at-home" : "")} aria-label="Search the workspace" onClick={() => search(true)}><Search size={16} /><span>Search</span><kbd>Ctrl K</kbd></button>
-            {w.boot?.permissions.connect && <button className="w-top" aria-label={talk ? "DataHub Connect, " + talk + " unread" : "DataHub Connect"} title="DataHub Connect" aria-current={application === "connect" ? "page" : undefined} onClick={() => open("connect")}><MessagesSquare size={17} />{talk > 0 && <em>{talk > 99 ? "99+" : talk}</em>}</button>}
+            {(permits("connect") && w.boot?.permissions.connect) && <button className="w-top" aria-label={talk ? "DataHub Connect, " + talk + " unread" : "DataHub Connect"} title="DataHub Connect" aria-current={application === "connect" ? "page" : undefined} onClick={() => open("connect")}><MessagesSquare size={17} />{talk > 0 && <em>{talk > 99 ? "99+" : talk}</em>}</button>}
             <Pop label={unread ? "Notifications, " + unread + " unread" : "Notifications"} icon={Bell} badge={unread > 0 && <em>{unread}</em>} {...popup("bell")}>
               <div className="w-row"><h3>Notifications</h3>{w.notices.length > 0 && <button className="ctl quiet w-push" onClick={store.clear}>Clear all</button>}</div>
               <Notices list={w.notices} read={store.read} go={(n) => (n.go ? open(n.app, n.go) : leave(n.app || null, n.view || "activity"))} />
             </Pop>
             <Pop label="System health" icon={HeartPulse} badge={worst && worst !== "ok" && <i className={"w-dot " + worst} />} {...popup("health")}><h3>System health</h3><Health /></Pop>
-            <Pop label="Theme" icon={theme === "system" ? Monitor : light ? Sun : Moon} {...popup("theme")}><h3>Theme</h3><Choice label="Theme" value={theme} items={THEMES} onChange={setTheme} /><h3 className="w-subhead">Style</h3><Choice label="Style" value={look} items={STYLES} onChange={setLook} /></Pop>
+            <Pop label="Theme" icon={theme === "system" ? Monitor : light ? Sun : Moon} {...popup("theme")}><h3>Theme</h3><Choice label="Theme" value={theme} items={THEMES} onChange={setTheme} /><h3 className="w-subhead">Style</h3><StyleChoice value={look} onChange={setLook} /></Pop>
             <button className="w-top" title="Refresh the application" aria-label="Refresh the application" onClick={refresh}><RotateCw size={17} /></button>
             <button className="w-top" title="Settings" aria-label="Settings" aria-current={!application && view === "settings" ? "page" : undefined} onClick={() => leave(null, "settings")}><Settings2 size={17} /></button>
             {["checker", "extraction"].includes(application) ? <div ref={setAccountSlot} className="st-profile-slot" /> : <AccountMenu {...common} />}
@@ -336,7 +348,7 @@ function WorkspaceShell({ auth, light, theme, setTheme, look, setLook, density, 
           </main>
           {!place && <footer className="w-foot"><span>6 Field Lot Lens · Version {update.version || "…"}</span><span>Developed by Pranav Phalke · Software Engineer, AI &amp; Automation</span></footer>}
           {peek && <Drawer title="Activity" close={() => setPeek(false)}><ActivityPage feed={{ live }} /></Drawer>}
-          {palette && <AppFinder open={open} light={light} close={() => search(false)} stars={favs} recent={recent} admin={isAdmin} files={files} openFile={openFile} actions={{ home: () => leave(), settings: () => leave(null, "settings"), theme: theming.toggle, activity: () => leave(null, "activity"), admin: (id) => leave(null, "admin:" + id) }} />}
+          {palette && <AppFinder catalog={apps} permits={permits} open={open} light={light} close={() => search(false)} stars={favs} recent={recent} admin={isAdmin} files={files} openFile={openFile} actions={{ home: () => leave(), settings: () => leave(null, "settings"), theme: theming.toggle, activity: () => leave(null, "activity"), admin: (id) => leave(null, "admin:" + id) }} />}
           {sharing && <React.Suspense fallback={null}><ShareDialog files={sharing} close={() => setSharing(null)} /></React.Suspense>}
           {toast && <div role={toast.tone === "error" ? "alert" : "status"} key={toast.id} className={"ll-toast " + (toast.tone || "")}><span>{toast.text}</span>{toast.action && <button onClick={() => { setToast(null); toast.run(); }}>{toast.action}</button>}<button aria-label="Dismiss" onClick={() => setToast(null)}><X size={14} /></button></div>}
         </div>

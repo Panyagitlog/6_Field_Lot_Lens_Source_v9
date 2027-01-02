@@ -2,6 +2,8 @@ const fs = require("node:fs"),
   path = require("node:path");
 const {
   fields,
+  sample,
+  paise,
   detect,
   required,
   defaults,
@@ -13,17 +15,13 @@ const {
 const workbookReader = () => require("exceljs/lib/stream/xlsx/workbook-reader");
 const workbookWriter = () => require("exceljs/lib/stream/xlsx/workbook-writer");
 const totals = [
-  "Total Earnings Payable",
-  "Total Earnings Earned",
-  "Total Deductions",
-  "Net Pay Amount",
   "Amount in Words",
   "Status",
   "Issues",
   "Source",
   "Excel row",
 ];
-const amounts = /^[ed]\d[ap]$/;
+const amounts = /^(?:[ed]\d[ap]|payable|earned|deductions|net)$/;
 const toText = (v) => (v == null ? "" : String(v).trim());
 function preflight(file) {
   return new Promise((resolve, reject) =>
@@ -97,7 +95,8 @@ async function readBook(file, onPath) {
       const { streamRows, FullReader } = require("./stream-xml.cjs");
       try {
         await streamRows(file, start);
-        fast = true;
+        fast = size > 0;
+        if (!fast) sheets.length = 0;
       } catch (error) {
         if (!(
           error instanceof FullReader ||
@@ -136,7 +135,11 @@ async function readBook(file, onPath) {
       trim: true,
     }))
       add(row, ++n);
-  } else {
+  }
+  // ExcelJS can emit no rows for namespace-prefixed OOXML (e.g. x:sheetData).
+  // Reuse the bounded XLS reader only after XLSX preflight and empty streams.
+  if (ext === ".xls" || (ext === ".xlsx" && !size)) {
+    sheets.length = 0;
     const x = require("xlsx"),
       wb = x.readFile(file, { dense: true, cellDates: true, sheetRows: 20502 });
     for (const name of wb.SheetNames) {
@@ -148,7 +151,11 @@ async function readBook(file, onPath) {
       for (let n = 0; n <= end.r; n++)
         add(
           (sheet[n] || []).map((c) =>
-            c.t === "d"
+            c.t === "e"
+              ? "#ERROR"
+              : c.f && c.v == null
+                ? "#NO_RESULT"
+                : c.t === "d"
               ? c.v.toISOString().slice(0, 10)
               : c.t === "n" && /^0\d+$/.test(c.w)
                 ? c.w
@@ -174,7 +181,7 @@ async function readBook(file, onPath) {
     s.rows = s.rows.slice(index + 1);
     s.score = best;
   }
-  if (!list.length) throw Error("No worksheets.");
+  if (!list.length) throw Error("No worksheets with data found. Choose a file with payroll headings and rows.");
   return {
     name: path.basename(file),
     sheets: list.sort((a, b) => b.score - a.score),
@@ -217,15 +224,19 @@ async function writeBook(
   const book = new (workbookWriter())(options);
   const template = mode === "template",
     raw = template || mode === "input";
+  if (template && !rows.length)
+    rows = [0, 1, 2].map((i) => ({ ...sample(i), code: "DEMO-00" + (i + 1) }));
+  // Keep manual amounts beside the frozen trainee identity in every export.
+  const columns = [...fields.slice(0, 2), ...fields.slice(-4), ...fields.slice(2, -4)];
   const ws = book.addWorksheet(
     mode === "errors" ? "Needs review" : "Payslip Data",
     {
       views: [{ state: "frozen", xSplit: 2, ySplit: 2, showGridLines: false }],
     },
   );
-  const headers = fields.map((x) => x[1]).concat(raw ? [] : totals);
+  const headers = columns.map((x) => x[1]).concat(raw ? [] : totals);
   const font = (c, bold = false, size = 10) => ({
-    name: "Calibri",
+    name: "Aptos",
     color: { argb: "FF" + c },
     bold,
     size,
@@ -237,40 +248,51 @@ async function writeBook(
   });
   headers.forEach((h, i) => {
     const c = ws.getColumn(i + 1),
-      key = fields[i]?.[0] || "";
+      key = columns[i]?.[0] || "";
     c.width =
-      { address: 66, name: 30, company: 38, site: 24, client: 31 }[key] ||
+      { address: 78, name: 26, company: 38, site: 24, client: 31, code: 19 }[key] ||
       (h === "Amount in Words"
         ? 75
         : h === "Issues" || h === "Source"
           ? 46
-          : Math.max(20, h.length + 6));
+          : Math.max(19, h.length + 7));
     c.numFmt =
-      amounts.test(key) || (i >= fields.length && i < fields.length + 4)
+      amounts.test(key)
         ? "#,##0.00;[Red](#,##0.00);0.00"
         : "@";
   });
   const band = ws.addRow([
     "DMCFS",
-    "Stipend register",
+    template ? "Payroll template" : mode === "errors" ? "Payroll corrections" : "Stipend register",
     template
-      ? "Enter one trainee per row from row 3. See Guide for dates, names and optional amounts."
+      ? "MANUAL TOTALS   /   INR     •     Replace or delete all DEMO rows before importing."
       : mode === "input"
         ? "SYNTHETIC DATA   /   FOR TESTING ONLY"
-        : "Amounts in INR. Only Ready rows have final totals.",
+        : "MANUAL TOTALS   /   INR     •     Values are shown as entered.",
   ]);
-  ws.mergeCells("C1:J1");
-  band.height = 26;
+  for (const [range, title] of [
+    ["C1:F1", band.getCell(3).value],
+    ["G1:P1", "TRAINEE DETAILS   /   Period, attendance and identifiers"],
+    ["Q1:AH1", "EARNINGS   /   Name, payable and earned amounts"],
+    ["AI1:AT1", "DEDUCTIONS   /   Name and amount"],
+    ["AU1:AW1", "ISSUER   /   Company details"],
+    ...(!raw ? [["AX1:BB1", "REVIEW   /   Status and source"]] : []),
+  ]) {
+    ws.mergeCells(range);
+    ws.getCell(range.split(":")[0]).value = title;
+  }
+  band.height = 36;
   band.font = font("FFFFFF", true, 11);
-  band.fill = fill("B84512");
-  band.alignment = { vertical: "middle" };
+  band.fill = fill("102B43");
+  band.alignment = { vertical: "middle", indent: 1, wrapText: true };
   band.commit();
   const h = ws.addRow(headers);
-  h.height = 28;
+  h.height = 32;
   h.eachCell((c, j) => {
     c.font = font("FFFFFF", true);
     c.fill = fill(
-      j <= 12 ? "0F172A" : j <= 30 ? "13553F" : j <= 42 ? "813714" : "334155",
+      j <= 2 ? "244863" : j <= 6 ? "006C68" : j <= 16 ? "244863" :
+        j <= 34 ? "276384" : j <= 46 ? "93492B" : "465571",
     );
     c.alignment = { vertical: "middle", indent: 1 };
   });
@@ -279,42 +301,41 @@ async function writeBook(
     from: { row: 2, column: 1 },
     to: { row: Math.max(3, rows.length + 2), column: headers.length },
   };
+  const bodyStyle = (i, j) => {
+    const manual = j >= 3 && j <= 6;
+    return {
+      font: font(manual ? "005953" : j > fields.length ? "24384D" : "164D88", manual, 11),
+      fill: fill(manual ? (i % 2 ? "CCEEE7" : "E1F6F1") : (i % 2 ? "EDF3F8" : "FFFFFF")),
+      alignment: { vertical: "middle", wrapText: j === 48 || j === 50 || j === 52 },
+    };
+  };
   const body = rows.length
     ? require("./stream-write.cjs").payrollBody(
         book,
         ws,
         headers,
-        fields.length,
-        font,
-        fill,
+        bodyStyle,
       )
     : null;
   for (let i = 0; i < rows.length; i++) {
     if (i % 100 === 0) await tick(i);
     const r = rows[i],
       input = r.raw || r;
-    const cells = fields.map(([k]) => {
+    const cells = columns.map(([k]) => {
       const v = input[k] ?? defaults[k];
       if (v == null || v === "") return null;
-      if (
-        amounts.test(k) &&
-        /^\d+(\.\d{1,2})?$/.test(String(v)) &&
-        String(v).length < 14
-      )
-        return Number(v);
+      if (amounts.test(k)) {
+        try {
+          return paise(v) / 100;
+        } catch {
+          return String(v); // Preserve invalid entries for correction.
+        }
+      }
       return String(v);
     });
     if (!raw)
       cells.push(
-        ...(r.status === "Ready"
-          ? [
-              r.payable / 100,
-              r.earned / 100,
-              r.deductions / 100,
-              r.net / 100,
-              words(r.net),
-            ]
-          : [null, null, null, null, null]),
+        r.status === "Ready" ? words(r.net) : null,
         r.status,
         r.issues.join(" | "),
         input.source,
@@ -326,22 +347,21 @@ async function writeBook(
     }
     const row = ws.addRow(cells);
     row.height = 28;
-    row.eachCell((c, j) => {
-      c.font = font(j > fields.length ? "0F172A" : "164D88");
-      if (i % 2 === 1) c.fill = fill("F0F5F9");
-      if (j === 44) c.alignment = { wrapText: true, vertical: "middle" };
+    row.eachCell({ includeEmpty: true }, (c, j) => {
+      c.style = { ...ws.getColumn(j).style, ...bodyStyle(i, j) };
     });
     row.commit();
   }
   body?.flush();
   ws.commit();
-  const guide = book.addWorksheet("Guide");
+  const guide = book.addWorksheet("Guide", { views: [{ showGridLines: false }] });
   guide.getColumn(1).width = 32;
   guide.getColumn(2).width = 110;
   const tips = [
     [
       "DMCFS   /   Payroll",
-      "Enter one trainee per row. Keep the column headings on row 2. No macros are required.",
+      template ? "Replace or remove the three DEMO rows before import. Keep row 2 headings and enter one trainee per row." :
+        "Keep the headings in row 2. Each row represents one trainee and pay period.",
     ],
     [
       "Required fields",
@@ -366,8 +386,8 @@ async function writeBook(
     ["Earning slots", earnings.join("  /  ")],
     ["Deduction slots", deductions.join("  /  ")],
     [
-      "Calculation",
-      "Net pay = total earned less deductions. Enter positive deductions. The application calculates all totals.",
+      "Manual totals  /  C–F",
+      "Enter total payable, total earned, total deductions and net pay manually. Use 0 where applicable. Changing line items will not update totals.",
     ],
     [
       "Privacy",
@@ -393,7 +413,7 @@ async function writeBook(
     row.alignment = { vertical: "middle", wrapText: true, indent: 1 };
     row.fill = fill(i ? (i % 2 ? "F1F5F9" : "FFFFFF") : "0F172A");
     row.font = font(i ? "334155" : "FFFFFF", i === 0, 11);
-    row.getCell(1).font = font(i ? "B84512" : "FFFFFF", true, 11);
+    row.getCell(1).font = font(i ? "006C68" : "FFFFFF", true, 11);
     row.commit();
   });
   guide.commit();

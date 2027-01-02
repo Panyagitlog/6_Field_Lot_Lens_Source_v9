@@ -45,7 +45,7 @@ export default function Import({
           <h2>Import trainee data</h2>
           <button className="ctl" onClick={() => run("template")}>
             <Download />
-            Excel template
+            Filled Excel template
           </button>
         </header>
         <div
@@ -183,7 +183,7 @@ export default function Import({
             [
               Layers3,
               "One trainee per row",
-              "Keep the template headings or match your own columns after import.",
+              "Replace the DEMO rows. Enter all four totals manually in columns C–F.",
             ],
             [
               FileCheck2,

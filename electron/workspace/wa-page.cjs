@@ -113,7 +113,8 @@ async function pageWrite(K, name, text) {
   const parts = name.split(/[-\u2010-\u2015\u2212'"\u2018\u2019\u201c\u201d]/).map((x) => x.trim()).filter(Boolean).sort((a, b) => b.length - a.length);
   await K.write(s, parts.length > 1 ? parts[0] : name);
   at("search typed");
-  const same = (r) => K.tidy(K.title(r)) === K.tidy(name);
+  const key = (s) => K.tidy(s).toLowerCase(),
+    same = (r) => key(K.title(r)) === key(name);
   const hit = await K.wait(() => K.rows().some(same), 9000);
   if (!hit) { await K.write(K.search() || s, ""); return { error: "missing" }; }
   at("found");
@@ -136,17 +137,17 @@ async function pageWrite(K, name, text) {
   if (hits.length !== 1) { await K.write(K.search() || s, ""); return { error: hits.length ? "double" : "missing" }; }
   const r = hits[0];
   K.press(r.querySelector("span[title]"));
-  const open = await K.wait(() => K.box() && K.opened().some((t) => K.tidy(t) === K.tidy(name)), 9000);
+  const open = await K.wait(() => K.box() && K.opened().some((t) => key(t) === key(name)), 9000);
   at("chat opened");
   await K.write(K.search() || s, "");
   at("search cleared");
-  if (!open) return K.main() && !K.box() && K.opened().some((t) => K.tidy(t) === K.tidy(name)) ? { error: "closed" } : { error: K.main() && K.opened().length ? "wrong" : "changed" };
+  if (!open) return K.main() && !K.box() && K.opened().some((t) => key(t) === key(name)) ? { error: "closed" } : { error: K.main() && K.opened().length ? "wrong" : "changed" };
   await K.loaded();
   at("messages loaded");
   if (K.person()) return { error: "person" };
   const r2 = await K.put(text);
   at("text in box");
-  return { ...r2, ms };
+  return { ...r2, ms, title: K.opened()[0] };
 }
 /** A chat opened by its number on a fresh page: no other chat can be open. Fill its box, and report the shown title. */
 async function pagePerson(K, phone, text) {
@@ -198,7 +199,7 @@ async function pageSend(K, name, text, quick) {
 }
 const REASON = {
   changed: () => fail(CHANGED, { fatal: true }),
-  missing: () => fail("No chat with exactly this name was found."),
+  missing: () => fail("No matching WhatsApp chat was found. Refresh groups from WhatsApp and check the current group name."),
   offline: () => fail("There is no internet connection. Nothing was sent.", { fatal: true }),
   double: () => fail("More than one active chat has this name. Rename or archive the old group in WhatsApp."),
   person: () => fail("This name belongs to a person, not a group."),
@@ -342,6 +343,7 @@ function createDriver({ WebContentsView, session, partition, host, url = URL_WA,
         name = a.title;
       } else a = await run(pageWrite, name, text);
       if (a.error) throw (REASON[a.error] || REASON.changed)();
+      name = a.title || name;
       let b;
       // From here the message may have left, so an unknown end is never called a failure.
       try { b = await run(pageSend, name, text, !!quick); } catch { throw fail("The connection to WhatsApp ended while sending. Check this chat in WhatsApp.", { unsure: true }); }

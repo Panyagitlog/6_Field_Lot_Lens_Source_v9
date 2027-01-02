@@ -42,7 +42,7 @@ export function Workspace({ app, server, visible, onBusy }: { app: MailApp; serv
   const unused = useMemo(() => { const ids = new Set(students.map(s => s.enrollmentNo.trim().toUpperCase())); return documents.filter(d => !ids.has(d.enrollmentNo)).map(d => d.fileName); }, [students, documents]);
   const files = useMemo(() => new Map(pdfs.map(f => [f.name, f])), [pdfs]);
 
-  const live = useCampaign(app, campaignId, visible && (step === 'track' || step === 'send'));
+  const live = useCampaign(app.id, campaignId, visible && (step === 'track' || step === 'send'));
   const refreshList = useCallback(async () => {
     if (!full) return;
     try {

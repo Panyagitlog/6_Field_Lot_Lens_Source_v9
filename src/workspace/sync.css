@@ -79,3 +79,43 @@
 .sy-lineage{list-style:none;margin:0;padding:0;display:grid;gap:12px}.sy-lineage>li{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--edge);border-radius:9px;background:var(--canvas)}
 .sy-values{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px 14px;margin:0}.sy-values dt{font-size:11.5px;color:var(--muted)}.sy-values dd{margin:0;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){.sy-view,.sy-wait{animation:none}}
+
+/* Template projects: one-page setup and overview. The four finding colours are the ones that Excel shows. */
+.su-page,.su-setup{--su-duplicate:#ffdd33;--su-invalid:#ff7c80;--su-missing:#ffa726;--su-conflict:#b79ad9;align-content:start}
+.su-swatch{display:inline-block;flex:none;width:13px;height:13px;margin-right:7px;border-radius:4px;vertical-align:-2px;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
+.su-swatch.duplicate{background:var(--su-duplicate)}.su-swatch.invalid{background:var(--su-invalid)}.su-swatch.missing{background:var(--su-missing)}.su-swatch.conflict{background:var(--su-conflict)}
+.su-step{display:grid!important;grid-template-columns:28px minmax(0,1fr);gap:14px!important;align-items:start}.su-step>div{display:grid;gap:12px;min-width:0}
+.su-step header{display:flex;align-items:start;justify-content:space-between;gap:12px;flex-wrap:wrap}.su-step header p{margin:2px 0 0}
+.su-n{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--raise);color:var(--muted);font-style:normal;font-weight:620;font-variant-numeric:tabular-nums}.su-step[data-done] .su-n{background:color-mix(in srgb,var(--success) 16%,var(--panel));color:var(--success)}
+.su-place{display:flex;align-items:center;gap:10px;margin:0;padding:9px 12px;border-radius:9px;background:var(--canvas);border:1px solid var(--edge)}.su-place .w-name{flex:1;min-width:0}
+.su-rules{max-height:min(62vh,620px)}.su-rules td,.su-rules tbody th{vertical-align:middle!important}.su-rules tbody th{text-align:left;font-weight:400;min-width:150px;max-width:260px;overflow-wrap:anywhere;background:none}.su-rules th small{display:block;color:var(--muted)}.su-rules .su-tick{text-align:center}
+.ll-frame .su-rules select,.ll-frame .su-rules input:not([type=checkbox]){min-width:122px}
+.su-ai,.su-think{color:var(--accent)!important}.su-ai svg,.su-think svg{vertical-align:-1px;margin-right:4px}
+.su-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:8px 18px}
+.su-combos{display:grid;gap:8px;padding:12px;border:1px solid var(--edge);border-radius:9px;background:var(--canvas);font-size:13px}.su-combos ul{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}.su-combos select{max-width:240px}
+.ll-frame .su-start{min-height:42px;padding-inline:20px;font-weight:620}
+.su-more>summary{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;list-style:none}.su-more>summary small{font-weight:400;color:var(--muted)}.su-more>summary svg{transition:transform .15s}.su-more[open]>summary svg{transform:rotate(180deg)}.su-more[open]>summary{margin-bottom:14px}
+.su-other{display:flex;align-items:center;gap:6px;margin:0}
+.su-checker{display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px;padding:16px;background:var(--wash);border:1px solid var(--edge);border-radius:12px}
+.su-checker label{display:grid;gap:6px;font-weight:600;flex:1 1 200px;min-width:0}
+.su-checker select{width:100%;min-width:0}
+.su-checker>div{flex:2 1 290px;min-width:0;overflow-wrap:anywhere}
+.su-checker p{margin:4px 0 8px}
+.su-views{min-width:0;container-type:inline-size}
+.ll-frame .su-views .w-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,420px);box-sizing:border-box;gap:4px;padding:4px;margin:0;background:var(--panel);border:1px solid var(--edge);border-radius:15px;box-shadow:0 2px 6px #142d5010;overflow:visible}
+.ll-frame .su-views .w-tabs button{appearance:none;display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:38px;padding:8px 6px;margin:0;border:0;border-radius:11px;background:transparent;color:var(--muted);font:inherit;font-weight:600;cursor:pointer;box-shadow:none}
+.ll-frame .su-views .w-tabs button::after{content:none}
+.ll-frame .su-views .w-tabs button:hover{background:var(--wash);color:var(--accent)}
+.ll-frame .su-views .w-tabs button[aria-selected=true]{background:#1263cd;color:white;box-shadow:0 2px 5px #1259bc38}
+.ll-frame .su-views .w-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@container (max-width:340px){.ll-frame .su-views .w-tabs button{flex-direction:column;gap:4px;font-size:12px;padding:6px 2px}}
+.su-file{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.su-file>svg{color:var(--success);flex:none}.su-file h2{font-size:18px}.su-file p{margin:2px 0 0}
+.su-now .su-file>div{flex:1 1 280px;min-width:0}
+.su-now .su-file+.su-file{border-top:1px solid #8796ad40;padding-top:14px}
+.su-now .su-file .su-start{min-width:210px;justify-content:center}
+@media(max-width:650px){.su-now .su-file .w-push,.su-now .su-file .su-start{width:100%;min-width:0}}
+.su-now{display:grid;gap:14px}.su-text{display:flex;gap:8px;align-items:start;margin:0}.su-text svg{flex:none;margin-top:2px;color:var(--success)}.su-text svg.lucide-circle-alert{color:var(--warning)}.su-text.bad svg{color:var(--danger)}
+.su-going{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 8px;align-items:center;font-size:13px}.su-going progress{grid-column:1/-1;width:100%;height:7px;accent-color:var(--accent)}
+.su-ask ul{list-style:none;margin:0;padding:0}.su-ask li{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--edge)}.su-ask li:first-child{border-top:0}.su-ask li>div{flex:1;min-width:240px;display:grid;gap:2px}.su-ask small{color:var(--muted);line-height:1.45}.su-ask select{max-width:220px}
+.su-found{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.su-found li{display:flex;align-items:center;gap:8px}.su-found li>b{font-family:var(--display);font-size:22px;font-variant-numeric:tabular-nums}.su-found li>span{display:grid;font-size:13px;line-height:1.3}.su-found small{color:var(--muted)}.su-found .su-swatch{width:18px;height:34px;margin:0;border-radius:5px}.su-found [data-none]{opacity:.6}
+.su-note{display:block;color:var(--muted)}.su-sheet{display:inline-flex;gap:6px;margin:1px 10px 1px 0;white-space:nowrap}.su-sheet em{font-style:normal;color:var(--muted)}

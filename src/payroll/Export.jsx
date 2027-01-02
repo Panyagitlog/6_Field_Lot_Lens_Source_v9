@@ -24,7 +24,7 @@ const outputs = {
   site: "PDF per site",
   register: "Combined Excel register",
   print: "Print payslips",
-  template: "Excel template",
+  template: "Filled Excel template",
   errors: "Excel error report",
 };
 export default function Export({

@@ -284,7 +284,7 @@ function Models({ s, w, act, busy, reload }) {
         <dl><div><dt>Languages</dt><dd>{m.languages}</dd></div><div><dt>Download</dt><dd>{gb(m.size)}</dd></div><div><dt>{m.installed ? "On disk" : "Memory"}</dt><dd>{m.installed ? gb(m.disk) : "about " + m.memory + " GB"}</dd></div><div><dt>License</dt><dd>{m.license}, {m.by}. Company use is allowed.</dd></div></dl>
         {live ? <><Progress p={j.progress} live /><button className="ctl" onClick={() => act("x", () => ws("jobs.cancel", { id: j.id }))}><Pause />Pause</button></> : m.installed ? <button className="ctl quiet" disabled={!!busy} onClick={() => act("d", () => ws("vox.forget", { id: m.id }).then(reload))}><Trash2 />Delete</button>
           : <>{j?.status === "failed" && <Problem text={j.error} />}{m.broken && <p className="w-note">A file is missing or damaged. Download it again to repair it.</p>}<button className="ctl primary" disabled={!!busy} onClick={() => act("dl", () => ws("vox.download", { id: m.id }))}><Download />{m.kept ? "Continue, " + gb(m.size - m.kept) + " left" : m.broken ? "Repair" : "Download"}</button></>}</li>; })}</ul>
-    <p className="w-muted"><CircleHelp size={14} /> The models come from the releases of the sherpa-onnx project on GitHub. Only downloads need the internet. Every file is checked before it is used.</p>
+    <p className="w-muted"><CircleHelp size={14} /> Models come from sherpa-onnx on GitHub and OpenVoice V2 ONNX on Hugging Face. Only downloads need the internet. Every file is checked before it is used.</p>
   </div>;
 }
 

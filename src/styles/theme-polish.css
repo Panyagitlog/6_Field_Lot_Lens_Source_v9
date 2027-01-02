@@ -1,0 +1,37 @@
+/* Final theme layer: loaded after every collection/theme stylesheet. */
+.ll-frame:is(.forest,.emerald,.slate,.aura,.crimson) .w-card {
+  background:var(--panel)!important;
+  border:1px solid var(--edge)!important;
+  border-radius:var(--radius-card)!important;
+  transition:background .18s ease,border-color .18s ease,box-shadow .18s ease,transform .22s ease!important;
+}
+.ll-frame:is(.forest,.emerald,.slate,.aura,.crimson) .w-card:is(:hover,:focus-within) {
+  background:var(--raise)!important;
+  border-color:var(--accent)!important;
+  box-shadow:0 8px 20px color-mix(in srgb,var(--accent) 18%,transparent)!important;
+  transform:translateY(-3px)!important;
+}
+.ll-frame:is(.forest,.emerald,.slate,.aura,.crimson) .w-card:is(:hover,:focus-within) .w-art-icon {
+  transform:translateY(-6px) scale(1.07) rotate(1deg)!important;
+  filter:drop-shadow(0 8px 10px color-mix(in srgb,var(--accent) 32%,transparent))!important;
+}
+.ll-frame:is(.forest,.emerald,.slate,.aura,.crimson) .w-art-icon {
+  transition:transform .28s cubic-bezier(.2,.9,.25,1.25),filter .28s ease!important;
+}
+.ll-frame:is(.forest,.emerald,.slate,.aura,.crimson) :is(.w-top,.ctl,.w-switch button,.w-menu button,.w-apps button,.wc-filter,.release-button) {
+  border-radius:var(--radius-control)!important;
+  transition:background .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .16s ease!important;
+}
+.ll-frame:is(.forest,.emerald,.slate,.aura,.crimson) :is(.w-top:hover,.ctl:hover,.w-switch button:hover,.w-menu button:hover,.w-apps button:hover) {
+  border-color:var(--accent)!important;
+  color:var(--accent)!important;
+  box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 16%,transparent)!important;
+}
+.ll-frame:is(.forest,.emerald,.slate,.aura,.crimson):not(.still) :is(.w-art-icon,.w-art,.w-tool-art,.aura-app-icon) {
+  animation:theme-illustration-bob 4.8s ease-in-out infinite;
+  transform-origin:center;
+}
+.ll-frame:is(.forest,.emerald,.slate,.aura,.crimson):not(.still) .w-art-icon:nth-child(2n) { animation-delay:-1.2s; }
+.ll-frame:is(.forest,.emerald,.slate,.aura,.crimson):not(.still) .w-art-icon:nth-child(3n) { animation-delay:-2.4s; }
+@keyframes theme-illustration-bob { 0%,100% { transform:translateY(0) rotate(0deg); } 50% { transform:translateY(-4px) rotate(.8deg); } }
+@media(prefers-reduced-motion:reduce){.ll-frame:is(.forest,.emerald,.slate,.aura,.crimson) :is(.w-card,.w-art-icon,.w-art,.w-tool-art,.aura-app-icon,.ctl,.w-top){transition:none!important;animation:none!important;transform:none!important}}

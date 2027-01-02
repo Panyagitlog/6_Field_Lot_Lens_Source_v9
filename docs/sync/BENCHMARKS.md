@@ -19,3 +19,7 @@ the 1 second stability wait (size and time must not change across two checks). P
 
 Not measured: more than 100 workbooks or more than 500 rows per sheet (about 100,000 source rows), NAS shares (all files were on the local
 SSD; a network share adds listing and reading time), and the separate worker process overhead (one IPC message per call).
+
+## Excel template projects (`node scripts/bench-unify.mjs`)
+40 workbooks with 1,00,000 rows and 10 columns on the local SSD, one process: first run 12.6 s, nothing changed 1.6 s, one workbook changed 5.4 s,
+peak memory 542 MB. NAS shares were not measured.

@@ -4,7 +4,7 @@
 // formats are copied unchanged. The master gets the house look (styled, frozen, filtered heading row, column widths, long
 // numbers never in E notation) and a "Source Files" sheet that tells where every row came from. Workbooks with exactly the
 // same content are taken once. Source files are only read.
-const path = require("node:path");
+const fs = require("node:fs"), path = require("node:path");
 const W = require("./watch.cjs"), P = require("./publish.cjs"), R = require("./read.cjs"), D = require("./detect.cjs");
 const SOURCES = "Source Files", META = "combine";
 // Excel error codes as SheetJS stores them, and their text.
@@ -46,7 +46,9 @@ async function gather(project) {
   const skip = W.ignorer(project), seen = new Set(), files = [], offline = [];
   for (const s of project.sources || []) {
     if (!(await W.reachable(s.path))) { offline.push(s.path); continue; }
-    for (const f of (await W.list(s.path, s.recursive !== false, skip)).files) { const k = f.toLowerCase(); if (!seen.has(k)) { seen.add(k); files.push(f); } }
+    const listing = await W.list(s.path, s.recursive !== false, skip);
+    offline.push(...listing.errors.map((e) => e.path));
+    for (const f of listing.files) { const k = f.toLowerCase(); if (!seen.has(k)) { seen.add(k); files.push(f); } }
   }
   return { files: files.sort(byPath), offline };
 }
@@ -204,13 +206,15 @@ function createCombiner({ project, store, emit = () => {}, who = () => "", io })
       if (!project.destination) { state.status = "waiting"; say("waiting", "Choose where to save the combined workbook."); return end({ files: 0, changed: 0, summary: "No destination is set." }); }
       const g = await gather(project);
       if (g.offline.length) { state.status = "waiting"; say("waiting", "A source folder is not reachable: " + g.offline.join(", ") + ". The combined workbook is not changed until it is back."); later(60000); return end({ files: 0, changed: 0, summary: "A source folder is not reachable, so nothing was changed." }); }
-      const s = await prints(g.files), last = await store.one("select version from versions order by version desc limit 1");
-      if (!full && !force && last && s === sig) return end({ files: 0, changed: 0, summary: "No workbook changed since the last update." });
+      const s = await prints(g.files), last = await store.one("select version, file from versions order by version desc limit 1");
+      if (!full && !force && last && fs.existsSync(project.destination) && s === sig) return end({ files: 0, changed: 0, summary: "No workbook changed since the last update." });
       const built = await combine(g.files, { progress: (done, total, f) => say("progress", "Read " + path.basename(f), { done, total }) }), summary = summarise(built, g.offline);
       state.summary = summary; state.counts = summary.counts;
       const results = summary.problems.map((p) => ({ file: p.file, error: p.note }));
-      if (!summary.total) {
-        await remember(s, summary); state.status = "waiting";
+      // A previously published master must lose its last rows too. Never clear it on a read failure.
+      const clearPrevious = last?.file === project.destination && project.sources?.length && !results.length;
+      if (!summary.total && !clearPrevious) {
+        await remember(results.length ? null : s, summary); state.status = "waiting";
         say("waiting", g.files.length ? "No rows were found in the source workbooks, so the combined workbook was not changed." : "No workbook was found in the source folders yet.");
         return end({ files: summary.combined, changed: 0, results, summary: g.files.length ? "No rows were found, so nothing was saved." : "No workbook was found in the source folders." });
       }

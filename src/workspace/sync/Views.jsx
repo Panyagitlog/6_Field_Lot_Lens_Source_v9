@@ -10,6 +10,8 @@ const Kpi = ({ label, value, tone, hint }) => <li className={tone || ""}><b>{num
 /** Metrics of one project from sync.dashboard. */
 export function Overview({ id, rev, go }) {
   const r = useLoad(() => ws("sync.dashboard", { id }), [id, rev]), m = r.data, saved = useSaved(), [busy, act] = useAction();
+  const ai = useLoad(() => ws("sync.ai.status"), []), [review, setReview] = useState(null);
+  const qualityReview = () => act("ai-quality", async () => { setReview(null); const result = await ws("sync.ai.quality", { id }); setReview({ ...result, id, rev }); });
   if (r.error) return <Problem text={r.error} retry={r.reload} />;
   if (!m) return <Loading rows={6} label="Reading the project figures" />;
   const dests = pairs(m.dests ?? m.perDest ?? m.records ?? m.byDest), total = m.total ?? dests.reduce((n, x) => n + (Number(x[1]) || 0), 0);
@@ -17,14 +19,18 @@ export function Overview({ id, rev, go }) {
   return (
     <div className="sy-stack">
       <ul className="sy-kpis" aria-label="Sources">
-        <Kpi label="Monitored folders" value={m.folders} /><Kpi label="Workbooks" value={m.workbooks} /><Kpi label="Sheets" value={m.sheets} /><Kpi label="Pending files" value={m.pending} tone={m.pending ? "warn" : ""} />
+        <Kpi label="Monitored folders" value={m.folders} /><Kpi label="Workbooks" value={m.workbooks} /><Kpi label="Sheets" value={m.sheets} /><Kpi label="Pending decisions" value={m.pending} tone={m.pending ? "warn" : ""} />
         <Kpi label="Last success" value={stamp(m.last)} hint={m.duration != null ? "Took " + span(Number(m.duration)) : ""} />
       </ul>
       <ul className="sy-kpis" aria-label="Records">
         {dests.map(([k, v]) => <Kpi key={k} label={k + " records"} value={v} />)}<Kpi label="Total records" value={total} />
-        <Kpi label="Valid" value={m.valid} tone="ok" /><Kpi label="Invalid" value={m.invalid} tone={m.invalid ? "bad" : ""} /><Kpi label="Duplicates" value={m.duplicates} tone={m.duplicates ? "warn" : ""} /><Kpi label="Missing values" value={m.missing} />
+        <Kpi label="Valid" value={m.valid} tone="ok" /><Kpi label="Invalid" value={m.invalid} tone={m.invalid ? "bad" : ""} /><Kpi label="Duplicates" value={m.duplicates} tone={m.duplicates ? "warn" : ""} /><Kpi label="Missing source files" value={m.missing} />
       </ul>
       {(m.invalid > 0 || m.duplicates > 0) && <p className="w-note"><span className="w-grow">Some records need a decision before they reach the master.</span><button className="ctl" onClick={() => go("issues")}>Open exceptions</button></p>}
+      <Box title="Local AI quality advisor" actions={<button className="ctl primary" disabled={!!busy || !ai.data?.installed} onClick={qualityReview}>{busy === "ai-quality" ? "Reviewing…" : "Prioritize data issues"}</button>}>
+        <p className="w-muted">{ai.data?.installed ? "Review priorities are based on measured issue counts. The local model receives aggregate counts only, never student records." : "Install the shared on-device AI model via AI Legal Agent. The standard reports remain available."}</p>
+        {review?.id === id && (review.rev !== rev ? <p role="status" className="w-muted">The project changed. Run a fresh AI quality review.</p> : review.priorities.length ? <ol className="sy-reasons">{review.priorities.map(item => <li key={item.id}><div className="w-row"><span className="w-grow"><b>{item.label} · {num(item.count)}</b><small>{item.detail}</small></span><button className="ctl" onClick={() => go(item.view)}>Review</button></div></li>)}</ol> : <p role="status">{review.issuesFound ? "The local model did not return a valid priority ranking. Use the existing reports." : "No tracked quality issues were found in this dashboard snapshot."}</p>)}
+      </Box>
       <div className="sy-two">
         <Box title="Records by company"><BarList rows={pairs(m.byCompany)} label="Records by company" /></Box>
         <Box title="Records by program"><BarList rows={pairs(m.byProgram)} label="Records by program" /></Box>
@@ -41,10 +47,14 @@ const kinds = (p) => [...sheetNames(p).map((n) => [n, n]), ["mixed", "Mixed"], [
 /** Source workbooks and how each sheet was classified. A decision is remembered for later imports. */
 export function Workbooks({ p, scan, rescan, patch }) {
   const [at, choose] = useState(0), [busy, act] = useAction(), { notify } = useShell(), files = scan.data?.files || [], f = files[Math.min(at, files.length - 1)];
+  const ai = useLoad(() => ws("sync.ai.status"), []), [recommendation, setRecommendation] = useState(null);
   if (scan.error) return <Problem text={scan.error} retry={rescan} />;
   if (!scan.data) return scan.loading ? <Loading rows={6} label="Reading the source workbooks" /> : <Blank art="sync-empty" title="Read the source folders" action={<button className="ctl primary" onClick={rescan}><ScanSearch />Scan now</button>}>See every workbook and how its sheets are recognised.</Blank>;
   if (!files.length) return <Blank art="sync-empty" title="No workbook found" action={<button className="ctl" onClick={rescan}><RefreshCw />Scan again</button>}>Check the source folders in Settings. Temporary files (~$) and the master workbook are skipped.</Blank>;
-  const decide = (s, kind) => act("d", async () => { await ws("sync.sheet.decide", { id: p.id, file: f.path, sheet: s.name, kind }); patch(f.path, s.name, { kind, confidence: 1, decided: true }); notify(s.name + ": " + (kind === "review" ? "marked for review" : "saved as " + kind) + ". Used for later imports too.", { tone: "success" }); });
+  const scope = s => JSON.stringify([p.id, f.path, s.name]);
+  const suggestSheet = s => act("ai-sheet", async () => { const k = scope(s); setRecommendation(null); const r = await ws("sync.ai.classify", { id: p.id, file: f.path, sheet: s.name }); setRecommendation({ ...r, scope: k }); });
+  const approveSheet = s => act("approve-ai-sheet", async () => { const r = await ws("sync.ai.classify.approve", { id: p.id, token: recommendation.token }); patch(f.path, s.name, { kind: r.kind, confidence: 1, decided: true }); setRecommendation(null); rescan(); notify("AI classification approved: " + r.kind, { tone: "success" }); });
+  const decide = (s, kind) => act("d", async () => { await ws("sync.sheet.decide", { id: p.id, file: f.path, sheet: s.name, kind }); setRecommendation(null); patch(f.path, s.name, { kind: kind || "review", confidence: kind ? 1 : 0, decided: !!kind }); rescan(); notify(s.name + ": " + (!kind ? "automatic classification restored" : kind === "review" ? "marked for review" : "saved as " + kind) + ". Used for later imports too.", { tone: "success" }); });
   return (
     <div className="sy-side">
       <Box title={count(files.length, "workbook")} className="sy-files" actions={<button className="ctl quiet" disabled={scan.loading} onClick={rescan}><RefreshCw className={scan.loading ? "spin" : ""} />Scan again</button>}>
@@ -52,6 +62,7 @@ export function Workbooks({ p, scan, rescan, patch }) {
       </Box>
       <Box title={f.name || base(f.path)} actions={<button className="ctl quiet" disabled={!!busy} onClick={() => act("r", () => ws("sync.reveal", { id: p.id, file: f.path }))}><FolderOpen />Open source</button>}>
         <p className="w-muted sy-path">{f.path}</p>
+        <p className="w-muted">{ai.data?.installed ? "Local AI can review unresolved sheets using headings and classification evidence. It never receives workbook cells." : "AI sheet review is optional. Install the local model via AI Legal Agent; rules-based classification remains available."}</p>
         {!(f.sheets || []).length ? <p className="w-muted">No sheet with data.</p> : <ul className="sy-sheets">{f.sheets.map((s) => (
           <li key={s.name}>
             <div className="w-row"><b>{s.name}</b>{s.hidden && <small className="w-muted">Hidden sheet</small>}<Kind kind={s.kind} /><Meter value={s.confidence} label="Confidence" /><small className="w-muted">{s.rows != null ? count(s.rows, "row") : ""}{s.header != null ? ", heading in row " + (typeof s.header === "object" ? (s.header.row ?? 0) + 1 : Number(s.header) + 1) : ""}</small></div>
@@ -59,8 +70,10 @@ export function Workbooks({ p, scan, rescan, patch }) {
             <div className="w-row">
               <Field label="Belongs to"><Pick value={s.kind || "review"} list={kinds(p)} disabled={!!busy} onChange={(v) => decide(s, v)} /></Field>
               {!s.decided && s.kind && s.kind !== "review" && <button className="ctl" disabled={!!busy} onClick={() => decide(s, s.kind)}><Check />Approve</button>}
-              {s.decided && <span className="w-status ok"><CheckCircle2 size={13} />Decided</span>}
+              {s.decided && <><span className="w-status ok"><CheckCircle2 size={13} />Decided</span><button className="ctl quiet" disabled={!!busy} onClick={() => decide(s, "")}>Reset to automatic</button></>}
+              {s.kind === "review" && !s.decided && !s.hidden && s.header && <button className="ctl" disabled={!!busy || !ai.data?.installed || scan.loading} title={ai.data?.installed ? "Review this sheet with the on-device model" : "Install the shared model in AI Legal Agent"} onClick={() => suggestSheet(s)}>{busy === "ai-sheet" ? "Analyzing…" : "Suggest destination with AI"}</button>}
             </div>
+            {recommendation?.scope === scope(s) && (recommendation.suggestion ? <div className="w-row"><p className="w-muted">AI suggests <b>{recommendation.suggestion.kind}</b> · {recommendation.suggestion.reason}. Confirm before importing.</p><button className="ctl primary" disabled={!!busy || scan.loading || s.decided || s.kind !== "review"} onClick={() => approveSheet(s)}><Check />Approve AI suggestion</button><button className="ctl quiet" disabled={!!busy} onClick={() => setRecommendation(null)}>Dismiss</button></div> : <p role="status" className="w-muted">{recommendation.reason}</p>)}
           </li>
         ))}</ul>}
       </Box>
@@ -71,20 +84,28 @@ export function Workbooks({ p, scan, rescan, patch }) {
 export function Mapping({ p, scan, rescan, patchMap }) {
   const list = useMemo(() => (scan.data?.files || []).flatMap((f) => (f.sheets || []).filter((s) => s.kind && s.kind !== "irrelevant").map((s) => ({ f, s, k: f.path + "|" + s.name }))), [scan.data]);
   const [at, choose] = useState(""), [busy, act] = useAction(), { notify } = useShell(), cur = list.find((x) => x.k === at) || list[0];
-  const [dest, setDest] = useState(""), names = sheetNames(p);
-  useEffect(() => { setDest(cur && names.includes(cur.s.kind) ? cur.s.kind : names[0] || ""); }, [cur?.k]);
+  const [dest, setDest] = useState(""), names = sheetNames(p), [aiResult, setAiResult] = useState(null), ai = useLoad(() => ws("sync.ai.status"), []);
+  useEffect(() => { setDest(cur && names.includes(cur.s.kind) ? cur.s.kind : cur?.s.mapping?.[0]?.dest || names[0] || ""); }, [cur?.k, cur?.s.kind]);
   if (scan.error) return <Problem text={scan.error} retry={rescan} />;
   if (!scan.data) return scan.loading ? <Loading rows={6} label="Reading the source workbooks" /> : <Blank art="sync-empty" title="Read the source folders first" action={<button className="ctl primary" onClick={rescan}><ScanSearch />Scan now</button>}>Column mapping is suggested for every relevant sheet.</Blank>;
   if (!cur) return <Blank art="sync-empty" title="No relevant sheet">Classify sheets in Workbooks first.</Blank>;
-  const map = cur.s.mapping || [], cols = (p.sheets || []).find((s) => s.name === dest)?.columns || [], review = map.filter((m) => m.review);
-  const decide = (m, column) => act("m", async () => { await ws("sync.mapping.decide", { id: p.id, dest, source: m.source, column: column || null }); patchMap(cur.f.path, cur.s.name, m.source, { dest: column || null, confidence: 1, review: false }); });
+  const map = (cur.s.mapping || []).find(x => x.dest === dest)?.columns || [], cols = (p.sheets || []).find((s) => s.name === dest)?.columns || [], review = map.filter((m) => m.review);
+  const scope = JSON.stringify([p.id, cur.k, dest]), result = aiResult?.scope === scope ? aiResult : null;
+  const suggest = () => act("ai", async () => { setAiResult(null); const r = await ws("sync.ai.suggest", { id: p.id, file: cur.f.path, sheet: cur.s.name, dest }); setAiResult({ ...r, scope }); });
+  const decide = (m, column) => act("m", async () => { await ws("sync.mapping.decide", { id: p.id, dest, source: m.source, column: column || null }); patchMap(cur.f.path, cur.s.name, dest, m.source, { dest: column || null, confidence: 1, review: false, reason: "Approved by employee" }); setAiResult(null); });
   return (
     <div className="sy-stack">
       <div className="w-row">
-        <Field label="Sheet"><Pick value={cur.k} list={list.map((x) => [x.k, (x.f.name || base(x.f.path)) + " · " + x.s.name + ((x.s.mapping || []).some((m) => m.review) ? " (needs review)" : "")])} onChange={choose} /></Field>
+        <Field label="Sheet"><Pick value={cur.k} list={list.map((x) => [x.k, (x.f.name || base(x.f.path)) + " · " + x.s.name + ((x.s.mapping || []).some(m => m.columns?.some(c => c.review)) ? " (needs review)" : "")])} onChange={choose} /></Field>
         {cur.s.kind === "mixed" && <Field label="Destination sheet"><Pick value={dest} list={names} onChange={setDest} /></Field>}
-        <span className="w-push w-row">{review.length > 0 && <button className="ctl" disabled={!!busy} onClick={() => act("all", async () => { for (const m of review.filter((x) => x.dest)) { await ws("sync.mapping.decide", { id: p.id, dest, source: m.source, column: m.dest }); patchMap(cur.f.path, cur.s.name, m.source, { confidence: 1, review: false }); } notify("Suggestions approved.", { tone: "success" }); })}><Check />Approve {count(review.filter((x) => x.dest).length, "suggestion")}</button>}</span>
+        <span className="w-push w-row">{review.length > 0 && <button className="ctl" disabled={!!busy} onClick={() => act("all", async () => { for (const m of review.filter((x) => x.dest)) { await ws("sync.mapping.decide", { id: p.id, dest, source: m.source, column: m.dest }); patchMap(cur.f.path, cur.s.name, dest, m.source, { confidence: 1, review: false }); } setAiResult(null); notify("Suggestions approved.", { tone: "success" }); })}><Check />Approve {count(review.filter((x) => x.dest).length, "suggestion")}</button>}</span>
       </div>
+      <Box title="Local AI mapping assistant" actions={<button className="ctl primary" disabled={!!busy || !map.length || !ai.data?.installed} onClick={suggest}>{busy === "ai" ? "Analyzing…" : "Suggest mappings with AI"}</button>}>
+        <p className="w-muted">{ai.data?.installed ? "AI examines unresolved column headings and the destination schema on this computer. It never receives cell values. Review each recommendation before applying it." : "Install the shared local model in AI Legal Agent, then return here. Standard mapping still works without AI."}</p>
+        {result && (result.suggestions.length ? <div className="w-table"><table aria-label="AI mapping suggestions"><thead><tr><th>Source column</th><th>Suggested destination</th><th>Review</th></tr></thead><tbody>
+          {result.suggestions.map(s => <tr key={s.source}><td>{s.source}</td><td>{s.column}</td><td><button className="ctl" disabled={!!busy || !map.some(m => m.source === s.source && (!m.dest || m.review)) || map.some(m => m.source !== s.source && m.dest === s.column)} onClick={() => decide(s, s.column)}><Check />Approve</button></td></tr>)}
+        </tbody></table><p className="w-muted">Model: {result.model}. Suggestions are not saved until approved. Approval refreshes the mapping; request further suggestions when ready.</p></div> : <p role="status">No additional unambiguous suggestion was returned.</p>)}
+      </Box>
       <Box title={"Columns of " + cur.s.name + " → " + dest}>
         {!map.length ? <p className="w-muted">No mapping was suggested for this sheet.</p> : (
           <div className="w-table"><table aria-label="Column mapping">

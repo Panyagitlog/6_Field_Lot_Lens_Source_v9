@@ -170,3 +170,15 @@ workbook gets the styled, frozen, filtered heading row, column widths from the s
 without a format, and a last sheet "Source Files" (File, Folder, Sheet, Combined into, Rows, From row, To row, Status,
 Note). Nothing is published when no row was found or a source folder is offline. The last combination is kept in the
 project database (`meta` row `combine`).
+
+## Excel template projects (project `kind: "template"`)
+Files: `sync/layout.cjs` (reads and keeps the look of the template), `sync/columns.cjs` (rule suggestions and value checks, pure), `sync/ai-rules.cjs`
+(types for unknown names), `sync/unify.cjs` (engine, same face as the other engines), `sync/unify-book.cjs` (duplicates, conflicts, colours, writer,
+report), `src/workspace/sync/Unify.jsx` (setup and overview). The other two kinds are not changed.
+- Project fields besides the common ones: `layout` (id of the stored template look), `checks` {duplicates, missing, aadhaar, date, mobile, invalid,
+  conflicts, spaces}, `combos` (lists of column names), `wholeRow`, `dropCopies`. `sheets` is always SD and ASD with `key: []`.
+  Column decisions are in `memory.mappings`; sheet decisions are in the project database, because they belong to one workbook.
+- Ops: `sync.template.load {id, file}`, `sync.files {id}`, `sync.unified {id}`, `sync.unify.decide {id, what: "sheet"|"column", …}`,
+  `sync.open {id, what: "master"|"report"}`, `sync.ai.rules {id}`, `sync.ai.match {id}`; `sync.pick` kinds `input` and `template`.
+- Rows with problems stay in the output. Nothing is deleted unless `dropCopies` is on. An empty input folder or an unreachable one never empties the master.
+- The AI receives headings only. A doubtful match is settled only when the AI and the name matcher agree; every other answer is a suggestion.

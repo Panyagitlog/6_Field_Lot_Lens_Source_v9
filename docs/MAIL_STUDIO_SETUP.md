@@ -2,7 +2,7 @@
 
 Mail Studio works without this setup, but only in **Basic sending**: a fixed message, and no delivered or bounced results. This setup turns on custom messages, saved campaigns, live delivery and bounce results, and earlier-bounce, dead-domain and already-sent checks.
 
-It adds new `mail_studio_*` tables and two new functions. It does not change `send-emails`, `send-jain-certificates`, `smooth-responder` or any existing table.
+The optional **Broadcasts (Marketing)** application uses a separate opt-in audience flow, custom messages without PDFs, and unsubscribe suppression. It does not change `send-emails`, `send-jain-certificates`, `smooth-responder` or their existing tables.
 
 ## Before you start
 
@@ -12,9 +12,15 @@ It adds new `mail_studio_*` tables and two new functions. It does not change `se
 
 ## 1. Create the tables
 
-Open the Supabase dashboard, SQL Editor, paste all of `supabase/migrations/20261226100000_mail_studio.sql` and run it once. It runs as one transaction, so an error leaves nothing behind.
+Open the Supabase dashboard, SQL Editor, and run these migrations in order:
 
-Staff access uses the existing `enrollment_mail_operators` and `distribution_mail_operators` tables.
+1. `supabase/migrations/20261226100000_mail_studio.sql`
+2. `supabase/migrations/20270102110000_mail_studio_broadcasts.sql`
+3. `supabase/migrations/20270102110100_mail_studio_broadcasts_all_authenticated.sql`
+
+Each runs as one transaction, so an error leaves that migration unapplied.
+
+Education Mail Studio access uses the existing `enrollment_mail_operators` and `distribution_mail_operators` tables. The third migration intentionally gives every authenticated Supabase account full Broadcasts access, including viewing recipient details and creating, sending, pausing, or stopping campaigns. Apply it only if every account in this Supabase project is trusted with that access; it does not change Education Mail Studio permissions.
 
 ## 2. Set the secrets
 
@@ -26,14 +32,31 @@ If the existing functions already use these names, check the values first with `
 
 Optional: `MAIL_STUDIO_RATE`, letters per second from 1 to 10. The default is 6. Resend allows 10 a second for the whole account.
 
+Broadcasts additionally requires a stable, randomly generated unsubscribe secret of at least 32 characters and a real postal address:
+
+```
+supabase secrets set MAIL_STUDIO_UNSUBSCRIBE_SECRET=<long-random-secret> SENDER_POSTAL_ADDRESS="Your organization's postal address"
+```
+
+Keep the unsubscribe secret unchanged while campaigns are active; rotating it invalidates previously sent unsubscribe links.
+
 ## 3. Deploy the functions
 
 ```
 supabase functions deploy mail-studio
 supabase functions deploy mail-studio-webhook --no-verify-jwt
+supabase functions deploy mail-studio-unsubscribe --no-verify-jwt
 ```
 
-`--no-verify-jwt` is needed because Resend cannot sign in. The function checks Resend's signature instead.
+`--no-verify-jwt` is needed for the webhook because Resend cannot sign in; it checks Resend's signature instead. The unsubscribe endpoint is public by design, but accepts only recipient-specific signed tokens.
+
+## 3a. Prepare a Broadcasts audience
+
+Import a CSV or Excel workbook with `Email` and `consented_at` columns. The latter is an ISO date, timestamp, or Excel date recording when the contact opted in. Use **Download Excel template** in Broadcasts for a blank workbook and instructions. `Name` and other columns are optional and may be used as `{{placeholders}}` in the message. **Preview email** shows the rendered message and compliance footer before sending. Invalid addresses, duplicate addresses, and rows without a valid prior consent date stay in the browser and are not uploaded. The sender rechecks the server-side unsubscribe list before sending.
+
+Each campaign uses one subject and one shared template for its eligible audience; placeholders personalize only the values. The editor supports plain text or sanitized HTML source with a sandboxed live preview. The campaign limit is 100,000 eligible contacts, and the audience file limit is 20 MB. The client uploads contacts in 400-row batches; the worker claims up to 60 queued recipients per pass and sends at the configured rate (default 6, maximum 10 emails per second). Sending 10,000 at the default rate takes about 28 minutes of uninterrupted provider time, before retries, account quotas, and delivery delays.
+
+The campaign creator must confirm the audience opted in. A campaign cannot send without that attestation, consent dates, the unsubscribe secret, and the configured postal address. The visible unsubscribe link opens a confirmation page; mail clients can also use the one-click `List-Unsubscribe` headers.
 
 ## 4. Turn on delivered and bounced results
 
@@ -41,7 +64,7 @@ supabase functions deploy mail-studio-webhook --no-verify-jwt
 2. Select `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed` and `email.suppressed`.
 3. Copy the signing secret and run `supabase secrets set RESEND_WEBHOOK_SECRET=whsec_...`
 
-Mail Studio should now show **Full tracking on**.
+Mail Studio should now show **Full tracking on**. Broadcasts **History & live status** displays delivery events received by this signed webhook and refreshes campaign data automatically while the report is open.
 
 ## 5. Optional: keep sending when the app is closed
 

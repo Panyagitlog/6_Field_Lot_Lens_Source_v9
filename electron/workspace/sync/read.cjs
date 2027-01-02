@@ -6,6 +6,7 @@ const fs = require("node:fs"), path = require("node:path");
 const TYPES = ["xls", "xlsx", "xlsm", "xlsb", "csv"], MAX = 300 * 1048576, CELLS = 40e6;
 const fail = (m, code) => Object.assign(Error(m), { code });
 const ZIP = (b) => b[0] === 0x50 && b[1] === 0x4b, CFB = (b) => b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0;
+const ERRORS = { 0: "#NULL!", 7: "#DIV/0!", 15: "#VALUE!", 23: "#REF!", 29: "#NAME?", 36: "#NUM!", 42: "#N/A" };
 const blank = (v) => v === null || v === undefined || (typeof v === "string" && !v.trim());
 
 /** An Excel serial of the 1900 system as a UTC Date. Serials below 61 sit before Excel's invented 29 Feb 1900. */
@@ -43,6 +44,7 @@ function guard(ext, buf) {
  * readWorkbook(file) → { sheets: [{ name, hidden, rows: any[][], merges: [{s:{r,c},e:{r,c}}] }] }
  * Cell values: string | number | boolean | Date | null. Merged cells are filled with the top-left value across their span,
  * so a merged header names every column under it. csv is read as text (no guessing of numbers or dates).
+ * opts.shown: a formula error is given as its text ("#N/A") instead of null, and a cell formatted as a percentage as "85%".
  * opts.cells: each sheet also gets `cells` (the cells exactly as stored: { t, v, z, w }, no merge filling, no date
  * conversion) and `widths` (column widths in characters), so a workbook can be copied without changing any value.
  */
@@ -66,9 +68,9 @@ function readWorkbook(file, opts = {}) {
         if (++cells > CELLS) throw fail("This workbook is too large for one computer. Split it into smaller files.", "UNREADABLE");
         if (keep && !(typeof x.v === "string" && !x.v.trim())) keep[c] = { t: x.t, v: x.v, z: x.z, w: x.t === "e" ? x.w : undefined };
         let v = x.v;
-        if (x.t === "e") v = null; // a formula error is no value
+        if (x.t === "e") v = opts.shown ? x.w || ERRORS[x.v] || "#N/A" : null; // a formula error is no value
         else if (x.t === "d") v = v instanceof Date ? v : new Date(v);
-        else if (x.t === "n") { if (isDate(x.z)) v = serialDate(v, d1904) || v; else if (/^0{2,}$/.test(x.z || "") && Number.isInteger(v)) v = String(v).padStart(x.z.length, "0"); }
+        else if (x.t === "n") { if (isDate(x.z)) v = serialDate(v, d1904) || v; else if (opts.shown && typeof x.z === "string" && x.z.includes("%")) v = Number((v * 100).toPrecision(15)) + "%"; else if (/^0{2,}$/.test(x.z || "") && Number.isInteger(v)) v = String(v).padStart(x.z.length, "0"); }
         else if (typeof v === "string" && !v.trim()) v = null;
         if (v !== null) to[c] = v;
       }

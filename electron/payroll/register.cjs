@@ -6,7 +6,7 @@ const { app, ipcMain, dialog, shell } = require("electron");
 const V = require("../validators.cjs");
 const { modes } = require("./rules.cjs");
 const { labels } = require("./rules.cjs");
-function validate(a) {
+function validate(a, activeLabels = labels) {
   if (!V.isPlainObject(a)) throw Error("Invalid payroll request.");
   const type = V.oneOf(a.type, "operation", [
     "info",
@@ -29,7 +29,8 @@ function validate(a) {
         throw Error("Check column mapping.");
       const map = {};
       for (const [k, col] of Object.entries(p.map)) {
-        if (!Object.hasOwn(labels, k)) throw Error("Unknown field.");
+        if (!Object.hasOwn(activeLabels, k))
+          throw Error("Unsupported payroll field. Reopen Payroll and select the workbook again.");
         map[k] = V.intRange(col, "column", 0, 255);
       }
       return { index: V.intRange(p.index, "sheet", 0, 99), map };
@@ -42,7 +43,7 @@ function validate(a) {
     if (type === "edit") {
       if (!V.isPlainObject(a.patch)) throw Error("Invalid corrections.");
       for (const [key, v] of Object.entries(a.patch)) {
-        if (!Object.hasOwn(labels, key)) throw Error("Unrecognized field.");
+        if (!Object.hasOwn(activeLabels, key)) throw Error("Unrecognized field.");
         patch[key] = V.str(v, "field", { max: 250 });
       }
     }
@@ -65,6 +66,7 @@ function validate(a) {
   return { type };
 }
 function register({ getWindow, cloud }) {
+  let activeLabels = labels;
   let worker,
     working = false,
     seq = 0,
@@ -76,6 +78,7 @@ function register({ getWindow, cloud }) {
   const pending = new Map();
   require("../results.cjs").provide("payslip", () => [folder]);
   function reset() {
+    activeLabels = labels;
     epoch++;
     working = false;
     owner = folder = print = null;
@@ -177,7 +180,7 @@ function register({ getWindow, cloud }) {
   });
   ipcMain.handle("pay:request", async (e, a, drop) => {
     const win = trusted(e),
-      v = validate(a),
+      v = validate(a, activeLabels),
       gen = epoch,
       auth = await cloud.requireAuth();
     if (gen !== epoch || cloud.isBusy())
@@ -273,6 +276,9 @@ function register({ getWindow, cloud }) {
         pending.set(rid, { resolve, reject });
         w.postMessage({ ...v, rid });
       });
+      // Validate against the same schema the active worker gave the editor.
+      if (v.type === "info" && worker === w)
+        activeLabels = Object.fromEntries(result.fields);
       if (result?.folder) folder = result.folder;
       return result;
     } finally {

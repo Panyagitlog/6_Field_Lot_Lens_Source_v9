@@ -32,7 +32,7 @@ export function Chips({ value = [], onChange, label, placeholder = "Type and pre
 }
 
 /** Project state words. Unknown states are shown as they come. */
-const STATE = { live: ["Live", "live", Radio], running: ["Syncing", "live", Loader2], syncing: ["Syncing", "live", Loader2], paused: ["Paused", "", CirclePause], waiting: ["Waiting", "warn", Clock3], offline: ["Source offline", "warn", Clock3], error: ["Error", "bad", CircleAlert], failed: ["Error", "bad", CircleAlert], idle: ["Up to date", "ok", CheckCircle2], ok: ["Up to date", "ok", CheckCircle2], manual: ["Manual", "", CircleSlash], draft: ["Not started", "", CircleSlash] };
+const STATE = { live: ["Live", "live", Radio], running: ["Syncing", "live", Loader2], syncing: ["Syncing", "live", Loader2], paused: ["Paused", "", CirclePause], waiting: ["Waiting", "warn", Clock3], offline: ["Source offline", "warn", Clock3], error: ["Error", "bad", CircleAlert], failed: ["Error", "bad", CircleAlert], idle: ["Up to date", "ok", CheckCircle2], ok: ["Up to date", "ok", CheckCircle2], manual: ["Manual", "", CircleSlash], draft: ["Not started", "", CircleSlash], off: ["Not started", "", CircleSlash], starting: ["Starting", "live", Loader2] };
 export const stateOf = (s) => (typeof s === "string" ? s : s?.state || s?.status || "");
 export function State({ status }) {
   const k = stateOf(status), [word, tone, Icon] = STATE[k] || [k || "Unknown", "", CircleSlash];

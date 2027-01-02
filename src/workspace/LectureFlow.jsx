@@ -161,7 +161,7 @@ function Setups({ s, edit, go }) {
       <Head title="Lecture Setups" desc="Each setup is a lecture with its meeting, videos, schedule and evidence settings."><label className="lf-search"><Search size={15} /><input placeholder="Find a setup" value={q} onChange={(e) => setQ(e.target.value)} /></label><button className="ctl primary" onClick={() => edit({})}><Plus />New lecture setup</button></Head>
       {error && <Problem text={error} retry={reload} />}
       {checks && <Checklist list={checks} close={() => setChecks(null)} />}
-      {!data ? <Loading /> : !list.length ? <Blank icon={ListChecks} title={q ? "No setup matches" : "No lecture setups yet"} action={!q && <button className="ctl primary" onClick={() => edit({})}><Plus />New lecture setup</button>}>A setup holds the Google Meet link, the lecture video, the output folder and the schedule.</Blank> :
+      {!data ? <Loading /> : !list.length ? <Blank icon={ListChecks} title={q ? "No setup matches" : "No lecture setups yet"} action={!q && <button className="ctl primary" onClick={() => edit({})}><Plus />New lecture setup</button>}>A setup holds the Zoom or Google Meet link, the lecture video, the output folder and the schedule.</Blank> :
         <ul className="lf-cards">{list.map((x) => (
           <li key={x.id} className={x.enabled ? "on" : ""}>
             <div className="lf-card-time"><b>{x.config.schedule.startTime}</b><span>to {x.config.schedule.endTime}</span></div>
@@ -169,6 +169,11 @@ function Setups({ s, edit, go }) {
               <small>{x.enabled ? (x.next ? "Next: " + date(x.next.start_at, tz) + ", " + time(x.next.start_at, tz) : "No upcoming lecture") : "Schedule off"}</small></div>
             <div className="lf-card-do">
               <label className="lf-switch" title={x.enabled ? "Turn the schedule off" : "Turn the schedule on"}><input type="checkbox" checked={x.enabled} onChange={(e) => act("t", async () => { await ws("lectureflow.toggle", { id: x.id, on: e.target.checked }); reload(); })} /><i /></label>
+              <button className="ctl" disabled={!!busy || !!s.live} onClick={() => act("testLink", async () => {
+                const saved = await ws("lectureflow.setup", { id: x.id });
+                await ws("lectureflow.browser", { url: saved.config.meet.url, show: true });
+                go("live");
+              })}><Globe />Test link</button>
               <button className="ctl" disabled={!!busy || !!s.live} onClick={() => act("run", async () => { if (await ws("lectureflow.runNow", { id: x.id })) go("live"); })}><Play />Run now</button>
               <button className="ctl quiet" title="Test setup" aria-label="Test setup" disabled={!!busy} onClick={() => act("test", async () => setChecks(await ws("lectureflow.test", { setup: { ...x, roster: undefined } })))}>{busy === "test" ? <Loader2 className="spin" /> : <Stethoscope />}</button>
               <button className="ctl quiet" title="Edit" aria-label="Edit" onClick={() => edit({ id: x.id })}><Pencil /></button>

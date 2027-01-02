@@ -60,7 +60,7 @@ function register({ getWindow, cloud, handoff, e2e, dev }) {
     protect: can ? { seal: (t) => safeStorage.encryptString(t), open: (b) => safeStorage.decryptString(b) } : null,
     identity: async () => {
       const u = await cloud.requireAuth();
-      return { id: u.id, role: u.role, name: u.profile?.name || u.email || "", code: u.profile?.employee_code || "", version: app.getVersion(), device: await deviceId() };
+      return { id: u.id, allowedApps:u.allowedApps, surpriseApps:u.surpriseApps, role: u.role, name: u.profile?.name || u.email || "", code: u.profile?.employee_code || "", version: app.getVersion(), device: await deviceId() };
     },
     emit: (type, data) => alive() && alive().webContents.send("ws:event", { type, data }),
     ui: {

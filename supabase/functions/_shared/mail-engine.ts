@@ -5,13 +5,18 @@ export interface Letter { id: number; round: number; identifier: string; student
 export type Outcome =
   | { outcome: 'sent'; provider: string }
   | { outcome: 'failed' | 'unknown'; detail: string }
-  | { outcome: 'retry' | 'defer'; detail: string; wait: number; ambiguous?: boolean; halt?: string; slow?: boolean };
+  | { outcome: 'retry' | 'defer'; detail: string; wait: number; ambiguous?: boolean; halt?: string; haltCampaign?: boolean; slow?: boolean };
 export interface Engine {
   claim(limit: number): Promise<Letter[]>;
   finish(letter: Letter, result: Outcome): Promise<void>;
   halt(reason: string): Promise<void>;
+  haltCampaign?(letter: Letter, reason: string): Promise<void>;
   /** Null when the file is gone; throws when storage is temporarily unavailable. */
   pdf(letter: Letter): Promise<{ base64: string; sha256: string } | null>;
+  canSendMarketing?(letter: Letter): Promise<boolean>;
+  unsubscribeUrl?(letter: Letter): string | Promise<string>;
+  sanitizeMarketingHtml(html: string): string;
+  postalAddress?: string;
   post(body: unknown, idempotencyKey: string): Promise<{ status: number; body: { id?: string; name?: string; message?: string }; retryAfter?: number }>;
   from: string;
   now(): number;
@@ -31,15 +36,46 @@ export function classify(r: { status: number; body: { id?: string; name?: string
 }
 
 export async function sendOne(e: Engine, l: Letter): Promise<Outcome> {
-  let file;
-  try { file = await e.pdf(l); } catch { return { outcome: 'retry', detail: 'The PDF could not be read from storage', wait: 20 }; }
-  if (!file) return { outcome: 'failed', detail: 'The PDF is no longer in storage' };
-  if (file.sha256 !== l.sha256) return { outcome: 'failed', detail: 'The stored PDF is not the file that was validated' };
   const message = render(l.subject, l.body, l.fields);
-  try {
-    return classify(await e.post({
+  let body: Record<string, unknown>;
+  if (l.app_type === 'broadcasts') {
+    if (!e.canSendMarketing || !e.unsubscribeUrl || !e.postalAddress?.trim()) {
+      return { outcome: 'defer', detail: 'Broadcast sending needs unsubscribe and postal-address settings.', wait: 0, halt: 'Broadcast sending is missing required unsubscribe or postal-address settings.', haltCampaign: true };
+    }
+    try {
+      if (!await e.canSendMarketing(l)) return { outcome: 'failed', detail: 'The address is unsubscribed or no longer eligible.' };
+    } catch {
+      return { outcome: 'retry', detail: 'The address eligibility could not be checked', wait: 20 };
+    }
+    let unsubscribe: string;
+    try { unsubscribe = await e.unsubscribeUrl(l); }
+    catch { return { outcome: 'defer', detail: 'The unsubscribe link could not be created.', wait: 0, halt: 'Broadcast unsubscribe-link setup failed.', haltCampaign: true }; }
+    const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const link = escapeHtml(unsubscribe), address = escapeHtml(e.postalAddress);
+    let safeHtml: string;
+    try { safeHtml = e.sanitizeMarketingHtml(message.html); }
+    catch { return { outcome: 'defer', detail: 'The marketing template could not be sanitized.', wait: 0, halt: 'The marketing template sanitizer failed.', haltCampaign: true }; }
+    body = {
+      from: e.from,
+      to: [l.email],
+      ...message,
+      html: safeHtml.replace(/<\/div>$/, `<hr><p style="font-size:12px;color:#475569">You are receiving this marketing email because you opted in.<br><a href="${link}">Unsubscribe</a><br>${address}</p></div>`),
+      text: `${message.text}\n\nYou are receiving this marketing email because you opted in.\nUnsubscribe: ${unsubscribe}\n${e.postalAddress}`,
+      headers: { 'List-Unsubscribe': `<${unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+    };
+  } else {
+    let file;
+    try { file = await e.pdf(l); } catch { return { outcome: 'retry', detail: 'The PDF could not be read from storage', wait: 20 }; }
+    if (!file) return { outcome: 'failed', detail: 'The PDF is no longer in storage' };
+    if (file.sha256 !== l.sha256) return { outcome: 'failed', detail: 'The stored PDF is not the file that was validated' };
+    body = {
       from: e.from, to: [l.email], ...message,
       attachments: [{ filename: `${l.identifier}.pdf`, content: file.base64 }],
+    };
+  }
+  try {
+    return classify(await e.post({
+      ...body,
       tags: [{ name: 'ms_recipient', value: String(l.id) }, { name: 'ms_round', value: String(l.round) }],
     }, `mail-studio-${l.id}-${l.round}`));
   } catch { return { outcome: 'retry', detail: 'The mail provider did not answer in time', wait: 30, ambiguous: true }; }
@@ -59,7 +95,11 @@ export async function pump(e: Engine, { rate = 6, max = 60, parallel = 6, budget
     bytes += letter.size_bytes;
     const job: Promise<void> = (async () => {
       const result = await sendOne(e, letter);
-      if ('halt' in result && result.halt && !stop) { stop = true; await e.halt(result.halt); }
+      if ('halt' in result && result.halt && !stop) {
+        stop = true;
+        if ('haltCampaign' in result && result.haltCampaign && e.haltCampaign) await e.haltCampaign(letter, result.halt);
+        else await e.halt(result.halt);
+      }
       if ('slow' in result && result.slow) next = Math.max(next, e.now() + result.wait * 1000);
       await e.finish(letter, result);
       if (result.outcome === 'sent') sent++;

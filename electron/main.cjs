@@ -468,6 +468,7 @@ function registerIpc() {
   });
 
   handle("cloud:authorize", (t) => cloud.authorize(t, true));
+  handle("cloud:announcement", () => cloud.announcement());
   handle("cloud:clear", () => {
     sheetJobs.stop();
     {
@@ -481,10 +482,10 @@ function registerIpc() {
   handle("cloud:sessionGet", () => cloud.sessionGet());
   handle("cloud:sessionSet", (v) => cloud.sessionSet(v));
   handle("cloud:sessionRemove", () => cloud.sessionRemove());
-  handle("cloud:workspace", (v) => {
+  handle("cloud:workspace", (v, id) => {
     if (!v && (extensions?.busy() || payroll?.busy() || sheetJobs.busy()))
       throw Error("Stop the active batch first.");
-    cloud.setWorkspace(V.bool(v, "workspace"));
+    cloud.setWorkspace(V.bool(v, "workspace"), id);
     if (!v) {
       extensions?.reset();
       payroll?.reset();

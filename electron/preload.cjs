@@ -3,11 +3,12 @@ const { contextBridge, ipcRenderer, webUtils } = require("electron");
 const call = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
 contextBridge.exposeInMainWorld("elv", {
   cloudAuthorize: (t) => call("cloud:authorize", t),
+  cloudAnnouncement: () => call("cloud:announcement"),
   cloudClear: () => call("cloud:clear"),
   secureGet: () => call("cloud:sessionGet"),
   secureSet: (v) => call("cloud:sessionSet", v),
   secureRemove: () => call("cloud:sessionRemove"),
-  cloudWorkspace: (v) => call("cloud:workspace", v),
+  cloudWorkspace: (v, id) => call("cloud:workspace", v, id),
   cloudCheck: () => call("cloud:check"),
   cloudUpdate: () => call("cloud:update"),
   cloudInstall: (auto) => call("cloud:install", auto === true),

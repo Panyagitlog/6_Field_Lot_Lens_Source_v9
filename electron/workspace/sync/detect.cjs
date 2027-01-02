@@ -112,7 +112,8 @@ const progOf = (v, project) => (blank(v) ? null : named(text(v), project, "progr
 function programColumn(names, project) {
   const want = (project.programColumn || ["Program", "Course", "Programme"]).map(M.norm);
   let i = names.findIndex((n) => want.includes(M.norm(n))); if (i >= 0) return i;
-  i = names.findIndex((n) => M.conceptOf(M.norm(n)) === "program"); return i;
+  i = names.findIndex((n) => M.conceptOf(M.norm(n)) === "program");
+  return i >= 0 ? i : names.findIndex((n) => /^students?\s+(course|programme?)\s+name$/i.test(String(n).trim()));
 }
 
 /**
@@ -124,7 +125,8 @@ function classify(sheet, project, file) {
   const reasons = [], base = path.basename(file || sheet.file || ""), mem = project.memory?.sheets?.[base + "|" + sheet.name];
   const rows = sheet.rows || [], header = findHeader(rows, { vocab: vocabulary(project) }), data = dataRows(rows, header);
   const programIndex = header.row >= 0 ? programColumn(header.names, project) : -1;
-  const done = (kind, confidence, guess = null, fit = {}) => ({ kind, confidence: Math.round(confidence * 100) / 100, reasons, header, programIndex, guess, fit, data });
+  let evidence = null;
+  const done = (kind, confidence, guess = null, fit = {}) => ({ kind, confidence: Math.round(confidence * 100) / 100, reasons, header, programIndex, guess, fit, data, evidence });
   if (mem) { const kind = typeof mem === "string" ? mem : mem.kind; reasons.push("Decided earlier by a person"); return done(kind, 1); }
   if (header.row < 0) { reasons.push(width(rows.find((r) => width(r)) || []) ? "No row with column headings was found" : "The sheet is empty"); return done("irrelevant", 0.95); }
   if (!data.rows.length) { reasons.push("Column headings found on row " + (header.row + 1) + ", but no data rows under them"); return done("irrelevant", 0.9); }
@@ -139,6 +141,8 @@ function classify(sheet, project, file) {
   // Every row is counted (a sample could miss the few ASD rows of a sheet); program values repeat, so each distinct value is matched once.
   if (programIndex >= 0) { const seen = new Map(); for (const i of data.rows) { const v = rows[i]?.[programIndex]; if (blank(v)) continue; const k = text(v); let d = seen.get(k); if (d === undefined) seen.set(k, (d = progOf(k, project))); if (d) { counts[d] = (counts[d] || 0) + 1; known++; } else unknown++; } }
   const byName = named(sheet.name, project, "names"), byFile = named(path.parse(base).name, project, "names");
+  // Structured, aggregate-only evidence for advisory local AI. Do not include cell samples or file names.
+  evidence = { programCounts: counts, known, unknown, hasProgram: programIndex >= 0, namedSheet: byName.dest, namedFile: byFile.dest, nameTie: !!byName.tie || !!byFile.tie };
   if (byName.tie) reasons.push("The sheet name matches more than one destination");
   reasons.push(`${Math.round(best * 100)}% of the ${top ? top + " " : ""}columns were found (${data.rows.length} data rows from row ${header.row + 2})`);
   // Not student data: few matching columns and no program values, or a summary / list sheet.

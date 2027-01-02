@@ -4,6 +4,7 @@ const fs = require("node:fs/promises"),
   path = require("node:path"),
   os = require("node:os");
 const { Worker } = require("node:worker_threads");
+const { validate: validateRequest } = require("../../electron/payroll/register.cjs");
 const { sample } = require("../../electron/payroll/rules.cjs");
 const {
   writeBook,
@@ -53,17 +54,23 @@ test("worker roundtrip, mapping, masking, validation, ZIP, grouped export, pause
       w.postMessage(message);
     });
   }
+  const schema = Object.fromEntries((await call("info")).fields);
   const books = await call("inspect", { files: [input, csv] });
   assert.equal(books[0].sheets[0].name, "Payslip Data");
   const plans = books.map((b) => ({ index: 0, map: b.sheets[0].mapping }));
-  const result = await call("import", { plans });
+  const request = { type: "import", plans };
+  const stale = { ...schema };
+  delete stale.net;
+  assert.throws(() => validateRequest(request, stale), /Unsupported payroll field/);
+  assert.throws(() => validateRequest({ type: "import", plans: [{ index: 0, map: { bogus: 0 } }] }, schema), /Unsupported payroll field/);
+  const result = await call("import", validateRequest(request, schema));
   assert.equal(result.summary.total, 4);
   assert.equal(result.summary.Ready, 3);
   assert.ok(!JSON.stringify(result).includes("001234567890"));
   assert.equal((await call("detail", { id: 0 })).aadhaar, "•••• 7890");
   assert.match(await call("preview", { id: 0 }), /^data:image/);
   assert.equal(
-    (await call("edit", { id: 3, patch: { ...sample(3) } })).summary.Ready,
+    (await call("edit", validateRequest({ type: "edit", id: 3, patch: sample(3) }, schema))).summary.Ready,
     4,
   );
   const ids = [0, 1, 2, 3];
@@ -101,6 +108,15 @@ test("worker roundtrip, mapping, masking, validation, ZIP, grouped export, pause
       );
     if (mode === "individual")
       assert.equal(files.filter((n) => n.endsWith(".pdf")).length, 4);
+    if (mode === "template") {
+      const b = await readBook(path.join(x.folder, "Stipend_template.xlsx"));
+      const sheet = b.sheets[0];
+      assert.deepEqual(["payable", "earned", "deductions", "net"].map(k => sheet.mapping[k]), [2, 3, 4, 5]);
+      const examples = mapBook(b, 0, sheet.mapping);
+      assert.equal(examples.length, 3);
+      assert.ok(examples.every(r => r.code.startsWith("DEMO-")));
+      assert.equal(examples[0].net, "23038");
+    }
     if (mode === "register") {
       const b = await readBook(path.join(x.folder, "Stipend_register.xlsx"));
       assert.equal(mapBook(b, 0, b.sheets[0].mapping).length, 4);

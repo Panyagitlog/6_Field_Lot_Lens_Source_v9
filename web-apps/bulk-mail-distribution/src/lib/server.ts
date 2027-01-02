@@ -8,7 +8,7 @@ import { used } from '../../../../supabase/functions/_shared/mail-template';
 export type Status = 'held' | 'queued' | 'sending' | 'sent' | 'delayed' | 'delivered' | 'bounced' | 'complained' | 'failed' | 'unknown' | 'cancelled';
 export interface Row { id: number; row_no: number; identifier: string; student_name: string; email: string; file_name: string; status: Status; detail: string | null; provider_id: string | null; sent_at: string | null; delivered_at: string | null; updated_at: string }
 export interface Campaign { id: string; name: string; subject: string; body: string; status: 'preparing' | 'running' | 'paused' | 'stopped' | 'completed'; pause_reason: string | null; expected: number; created_at: string; started_at: string | null; finished_at: string | null; counts: Partial<Record<Status, number>> }
-export interface Server { mode: 'checking' | 'full' | 'basic'; note?: string; missing: string[]; webhook: boolean; schedule: boolean; lastEvent?: string | null; sender?: string }
+export interface Server { mode: 'checking' | 'full' | 'basic'; note?: string; missing: string[]; broadcastMissing?: string[]; broadcastsReady?: boolean; broadcastsAuthorized?: boolean; webhook: boolean; schedule: boolean; lastEvent?: string | null; sender?: string; postalAddress?: string }
 
 export const chunks = <T,>(items: T[], size: number) => Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, i * size + size));
 export async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -30,7 +30,10 @@ export async function call<T>(body: Record<string, unknown>): Promise<T> {
 export async function connect(): Promise<Server> {
   const basic = { mode: 'basic' as const, missing: [], webhook: false, schedule: false };
   const { error } = await supabase.from('mail_studio_campaigns').select('id').limit(1);
-  if (error) return { ...basic, note: /schema cache|does not exist|PGRST205/i.test(`${error.code} ${error.message}`) ? undefined : error.message };
+  if (error) {
+    const schemaMissing = /schema cache|does not exist|PGRST205/i.test(`${error.code} ${error.message}`);
+    return { ...basic, note: schemaMissing ? 'Mail Studio database migrations are not installed.' : error.message };
+  }
   try {
     const status = await call<Omit<Server, 'mode'> | null>({ action: 'status' });
     if (!Array.isArray(status?.missing)) throw new Error('unexpected answer');
@@ -95,7 +98,7 @@ export async function launch(app: MailApp, draft: Draft, rows: Checked[], files:
 
 const COLUMNS = 'id,row_no,identifier,student_name,email,file_name,status,detail,provider_id,sent_at,delivered_at,updated_at';
 /** Live view of one campaign: totals and changed rows every few seconds. */
-export function useCampaign(app: MailApp, id: string, visible: boolean) {
+export function useCampaign(appId: string, id: string, visible: boolean) {
   const [campaign, setCampaign] = useState<Campaign | null>(null), [rows, setRows] = useState<Row[]>([]), [error, setError] = useState(''), [seen, setSeen] = useState(0);
   const store = useRef({ id: '', rows: new Map<number, Row>(), cursor: '', loaded: false, busy: false });
   const refresh = useCallback(async () => {
@@ -103,7 +106,7 @@ export function useCampaign(app: MailApp, id: string, visible: boolean) {
     if (!id || s.busy) return;
     s.busy = true;
     try {
-      const [summary] = await rpc<Campaign[]>('mail_studio_summaries', { p_app: app.id, p_campaign: id });
+      const [summary] = await rpc<Campaign[]>('mail_studio_summaries', { p_app: appId, p_campaign: id });
       if (!summary) throw new Error('This campaign is no longer available.');
       // Look back a little: rows saved at the same moment can become visible slightly out of order.
       const since = s.cursor ? new Date(Date.parse(s.cursor) - 15000).toISOString() : '';
@@ -125,7 +128,7 @@ export function useCampaign(app: MailApp, id: string, visible: boolean) {
       s.loaded = true;
     } catch (e) { if (store.current === s) setError((e as Error).message); }
     finally { s.busy = false; }
-  }, [app.id, id]);
+  }, [appId, id]);
   useEffect(() => { store.current = { id, rows: new Map(), cursor: '', loaded: false, busy: false }; setCampaign(null); setRows([]); setError(''); void refresh(); }, [id, refresh]);
   // Delivery results keep arriving after the last letter goes out.
   const recent = !!campaign && (campaign.status === 'running' || Object.keys(campaign.counts).some(k => k === 'sent' || k === 'delayed' || k === 'sending'));

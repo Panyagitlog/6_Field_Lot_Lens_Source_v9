@@ -2,7 +2,10 @@
 import { createHash } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { createClient } from 'npm:@supabase/supabase-js@2.57.0';
+import sanitizeHtml from 'npm:sanitize-html@2.19.0';
 import { pump, type Letter } from '../_shared/mail-engine.ts';
+import { MARKETING_HTML_POLICY } from '../_shared/marketing-html-policy.ts';
+import { signUnsubscribeToken } from '../_shared/marketing-unsubscribe.ts';
 import { render } from '../_shared/mail-template.ts';
 import { Denied, cors, errorReply, reply } from '../_shared/lotlens.ts';
 
@@ -52,10 +55,26 @@ Deno.serve(async (req) => {
       if (mine.error || !apps.length) throw new Denied(403, 'Your staff account is not authorized for Mail Studio.');
     } else if (body.action !== 'pump') throw new Denied(400, 'Unknown operation.');
     const absent = ['RESEND_API_KEY', 'SENDER_EMAIL'].filter((n) => !env(n));
+    const broadcastMissing = [
+      ...['MAIL_STUDIO_UNSUBSCRIBE_SECRET', 'SENDER_POSTAL_ADDRESS'].filter((n) => !env(n)),
+      ...(env('MAIL_STUDIO_UNSUBSCRIBE_SECRET').length > 0 && env('MAIL_STUDIO_UNSUBSCRIBE_SECRET').length < 32 ? ['MAIL_STUDIO_UNSUBSCRIBE_SECRET (minimum 32 characters)'] : []),
+    ];
 
     if (body.action === 'status') {
       const { data } = await db.from('mail_studio_worker').select('last_pump_at,last_event_at').eq('id', 1).single();
-      return reply(200, { missing: absent, webhook: !!env('RESEND_WEBHOOK_SECRET'), schedule: !!env('MAIL_STUDIO_CRON_SECRET'), lastEvent: data?.last_event_at || null, sender: from() });
+      const { error: broadcastSchemaError } = await db.from('mail_studio_broadcast_operators').select('user_id').limit(1);
+      const broadcastsReady = !broadcastSchemaError;
+      return reply(200, {
+        missing: absent,
+        broadcastMissing: [...(!broadcastsReady ? ['Broadcasts database migration'] : []), ...broadcastMissing],
+        broadcastsReady,
+        broadcastsAuthorized: broadcastsReady && apps.includes('broadcasts'),
+        webhook: !!env('RESEND_WEBHOOK_SECRET'),
+        schedule: !!env('MAIL_STUDIO_CRON_SECRET'),
+        lastEvent: data?.last_event_at || null,
+        sender: from(),
+        postalAddress: env('SENDER_POSTAL_ADDRESS'),
+      });
     }
     if (body.action === 'domains') {
       const names = Array.isArray(body.domains) ? [...new Set(body.domains.filter((d: unknown): d is string => typeof d === 'string' && /^[a-z0-9.-]{3,253}$/.test(d)))].slice(0, 100) as string[] : [];
@@ -79,9 +98,22 @@ Deno.serve(async (req) => {
       if (!await call('mail_studio_lock', { p_holder: holder, p_seconds: 120 })) return reply(200, { busy: true });
       try {
         const done = await pump({
-          from: from(), post, now: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
-          claim: (limit) => call('mail_studio_claim', { p_limit: limit }) as Promise<Letter[]>,
+          from: from(), postalAddress: env('SENDER_POSTAL_ADDRESS'), post, now: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+          sanitizeMarketingHtml: (html) => sanitizeHtml(html, MARKETING_HTML_POLICY),
+          claim: async (limit) => {
+            await call('mail_studio_broadcast_cancel_suppressed');
+            return call('mail_studio_claim', { p_limit: limit }) as Promise<Letter[]>;
+          },
           halt: (reason) => call('mail_studio_halt', { p_reason: reason }),
+          haltCampaign: (letter, reason) => call('mail_studio_halt_campaign', { p_recipient: letter.id, p_reason: reason }),
+          canSendMarketing: (letter) => call('mail_studio_broadcast_can_send', { p_recipient: letter.id }),
+          unsubscribeUrl: async (letter) => {
+            const secret = env('MAIL_STUDIO_UNSUBSCRIBE_SECRET');
+            if (!secret) throw new Error('Broadcast unsubscribe is not configured.');
+            const url = new URL('/functions/v1/mail-studio-unsubscribe', env('SUPABASE_URL'));
+            url.searchParams.set('token', await signUnsubscribeToken(secret, letter.id));
+            return url.toString();
+          },
           finish: (l, r) => call('mail_studio_finish', { p_id: l.id, p_round: l.round, p_outcome: r.outcome, p_provider: 'provider' in r ? r.provider : null, p_detail: 'detail' in r ? r.detail || null : null, p_wait: 'wait' in r ? Math.ceil(r.wait) : 0, p_ambiguous: 'ambiguous' in r && !!r.ambiguous }),
           pdf: async (l) => {
             const { data, error } = await db.storage.from(BUCKETS[l.app_type]).download(l.document_path);

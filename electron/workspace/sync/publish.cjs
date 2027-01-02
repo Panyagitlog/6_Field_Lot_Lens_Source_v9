@@ -67,10 +67,10 @@ async function prune(dir, base, keep) {
  * Publishes. `last` is { version, hash } of the previous publish. Throws code LOCKED (retry later, nothing changed),
  * MANUAL_EDIT (hand-edited copy saved, waiting for a decision) or TOO_MANY_ROWS.
  * `writer(file)` replaces the typed writer (combine mode copies cells as they are); `sheets` then only gives each sheet's
- * name and rows, which the check after writing compares with the file.
+ * name and rows, which the check after writing compares with the file. `check(file)` replaces that check.
  */
-async function publish({ destination, sheets, last = null, force = false, template = "", keep = KEEP, io = fsp, folder = "", writer = null }) {
-  for (const s of sheets) if (s.rows.length + 1 > LIMIT) throw fail(`The sheet ${s.name} would have ${s.rows.length.toLocaleString("en-IN")} rows. Excel allows at most ${(LIMIT - 1).toLocaleString("en-IN")} rows below the header. Split this destination into more sheets.`, "TOO_MANY_ROWS");
+async function publish({ destination, sheets, last = null, force = false, template = "", keep = KEEP, io = fsp, folder = "", writer = null, check = null, limit = LIMIT }) {
+  for (const s of sheets) if (s.rows.length + 1 > limit) throw fail(`The sheet ${s.name} would have ${s.rows.length.toLocaleString("en-IN")} rows. Excel allows at most ${(LIMIT - 1).toLocaleString("en-IN")} rows below the header. Split this destination into more sheets.`, "TOO_MANY_ROWS");
   const dir = path.dirname(destination), base = path.parse(destination).name, safe = backups(destination, folder); await fsp.mkdir(safe, { recursive: true });
   let manual = null;
   const now = fs.existsSync(destination) ? await sha256(destination).catch((e) => { if (locked(e)) throw fail("The master workbook is open in another program. It will be updated when it is closed.", "LOCKED"); throw e; }) : null;
@@ -82,10 +82,12 @@ async function publish({ destination, sheets, last = null, force = false, templa
   const tmp = path.join(dir, "." + base + "." + crypto.randomUUID().slice(0, 8) + ".tmp");
   try {
     if (writer) await writer(tmp); else await write(tmp, sheets, await layout(template));
-    verify(tmp, sheets);
+    if (check) await check(tmp); else verify(tmp, sheets);
     const hash = await sha256(tmp), size = (await fsp.stat(tmp)).size, version = (last?.version || 0) + 1;
     try { await io.rename(tmp, destination); } catch (e) { if (locked(e)) throw fail("The master workbook is open in another program. It will be updated when it is closed. The last good file was kept.", "LOCKED"); throw e; }
-    const backup = path.join(safe, base + " v" + version + " " + stamp() + ".xlsx"); await fsp.copyFile(destination, backup).catch(() => {}); await prune(safe, base, keep);
+    const backup = path.join(safe, base + " v" + version + " " + stamp() + ".xlsx");
+    await require("./native-copy.cjs")([[destination, backup]]).catch(() => {});
+    await prune(safe, base, keep);
     return { file: destination, version, hash, size, backup, manual, counts: Object.fromEntries(sheets.map((s) => [s.name, s.rows.length])) };
   } finally { await fsp.rm(tmp, { force: true }).catch(() => {}); }
 }

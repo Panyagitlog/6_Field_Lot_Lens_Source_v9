@@ -6,7 +6,7 @@ const http = require("node:http");
 function page() {
   const $ = (s, r = document) => r.querySelector(s), make = (t, a = {}, ...c) => { const e = document.createElement(t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); e.append(...c); return e; };
   const chats = []; const add = (name, o = {}) => chats.push({ id: chats.length + 1, name, group: true, msgs: [], ...o });
-  add("WILP Batch 19"); add("Asha Test", { group: false }); add("Lot 21 – Pune 🎓"); add("Plant  Coordinators"); add("Same Name"); add("Same Name"); add("Only Admins", { closed: true }); add("Slow Group", { slow: true }); add("Draft Group", { draft: "half written" }); add("Wrong Turn", { wrong: true }); add("Lost Group", { lost: true });
+  add("WILP Batch 19"); add("Asha Test", { group: false }); add("Lot 21 – Pune 🎓"); add("Plant  Coordinators"); add("Zx"); add("Same Name"); add("Same Name"); add("Only Admins", { closed: true }); add("Slow Group", { slow: true }); add("Draft Group", { draft: "half written" }); add("Wrong Turn", { wrong: true }); add("Lost Group", { lost: true });
   for (let i = 1; i <= 40; i++) add("Company Group " + String(i).padStart(2, "0"));
   for (const c of chats) c.msgs.push({ out: true, id: "true_" + c.id + (c.group ? "@g.us" : "@c.us") + "_OLD", text: "Good morning", tick: true });
   window.chats = chats; window.log = [];

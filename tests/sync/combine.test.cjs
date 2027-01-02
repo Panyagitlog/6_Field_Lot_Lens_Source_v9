@@ -101,3 +101,18 @@ test("the preview shows sheets, columns and first rows as Excel shows them, with
   const pv = await c.preview(); assert.equal(pv.files, 3); assert.equal(pv.total, 5); assert.ok(!fs.existsSync(x.out));
   const a = pv.sample.find((z) => z.name === "Batch A"); assert.equal(a.rows[0][3], "26-08-2024"); assert.equal(a.rows[0][4], "987654321012"); assert.equal(a.rows[1][5], "#DIV/0!");
 });
+
+test("removing the final workbook clears combined rows and the Source Files list", async () => {
+  const d = temp(), src = path.join(d, "src"), out = path.join(d, "Combined_Master.xlsx");
+  fs.mkdirSync(src);
+  const file = path.join(src, "old.xlsx");
+  await bookA(file);
+  const c = C.createCombiner({ project: project({ src, out }), store: await store(d) });
+  assert.ok((await c.look()).published.version);
+  fs.unlinkSync(file);
+  assert.ok((await c.look()).published.version);
+  const wb = new E.Workbook();
+  await wb.xlsx.readFile(out);
+  assert.deepEqual(wb.worksheets.map((w) => w.name), ["Source Files"]);
+  assert.equal(wb.worksheets[0].rowCount, 1);
+});

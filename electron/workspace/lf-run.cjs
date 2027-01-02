@@ -49,7 +49,7 @@ async function readiness(d, setup, { deep = true, others = [] } = {}) {
   try { await Promise.race([dns.lookup(site), sleep(5000).then(() => { throw Error("timeout"); })]); add("net", "Internet connection", "passed", site + " can be reached."); }
   catch { add("net", "Internet connection", "failed", site + " could not be reached.", "Check the network or proxy, then try again.", true); }
   add("url", "Meeting link", kind ? "passed" : "failed", kind ? (kind === "zoom" ? "Zoom meeting " : "Google Meet ") + meetCode(c.meet.url) : "The link must look like https://meet.google.com/abc-defg-hij or https://zoom.us/j/123456789.", "Correct the link in the setup.", true);
-  if (kind === "zoom") add("account", "Zoom web client", "manual", "Zoom runs in the embedded browser as “" + (c.meet.name || "LectureFlow") + "”. Meetings that need a Zoom sign-in ask for it in Live Studio.", "Open Live Studio → Open meeting browser once to check that Zoom accepts this browser.");
+  if (kind === "zoom") add("account", "Zoom web client", "manual", "Zoom uses the LectureFlow browser session.", "Open Live Studio ? Sign in to Zoom with the host account.");
   else { const signed = await d.signedIn().catch(() => false); add("account", "Google account in the meeting browser", signed ? "passed" : "manual", signed ? "A Google session is stored for the meeting browser." : "No Google sign-in is stored for the meeting browser.", "Open Live Studio → Open meeting browser and sign in to the host account once."); }
   add("browser", "Embedded browser", "passed", "Chromium " + process.versions.chrome + " in a WebContentsView (session " + "persist:lectureflow-google-meet" + ").");
   add("perm", "Meeting permissions", "passed", "Presenting is answered with the lecture window only." + (c.meet.mic || c.meet.camera ? " Microphone/camera: " + [c.meet.mic && "microphone", c.meet.camera && "camera"].filter(Boolean).join(", ") + "." : " Microphone and camera stay off."));
@@ -104,6 +104,7 @@ class Run {
     this.d = d;
     this.setup = job.setup;
     this.c = withDefaults(job.setup.config);
+    this.provider = platform(this.c.meet.url) === "zoom" ? "Zoom" : "Google Meet";
     this.occ = job.occurrence || null;
     this.manual = !!job.manual;
     this.start = job.start;
@@ -201,7 +202,7 @@ class Run {
     await Promise.race([sleep(Math.max(0, this.c.completion.openingSec * 1000 - (Date.now() - (this.openedAt || 0)))), this.stopped]);
     if (!this.alive()) return;
     await this.play(0, 0);
-    this.set(this.flags.presented ? "RUNNING" : "MANUAL_INTERVENTION_REQUIRED", this.flags.presented ? null : "Presenting has not started in Google Meet.");
+    this.set(this.flags.presented ? "RUNNING" : "MANUAL_INTERVENTION_REQUIRED", this.flags.presented ? null : "Presenting has not started in the meeting.");
     this.later(() => this.stop("scheduled"), this.end - Date.now());
     await this.stopped;
   }
@@ -213,8 +214,9 @@ class Run {
       const s = await this.d.meet.waitFor((x) => x.state !== "loading" && x.state !== "closed", 20000, 1000) || this.d.meet.state();
       if (s.state === "incall") break;
       if (s.state === "signin" || s.state === "unsupported") {
-        this.set("AUTHENTICATION_REQUIRED", s.state === "unsupported" ? "Google refused sign-in inside the embedded browser." : "Sign-in to Google is needed.");
-        if (told !== s.state) { told = s.state; this.d.notify({ title: "LectureFlow: sign-in needed", body: s.state === "unsupported" ? "Google does not allow signing in inside this application. See LectureFlow → System Diagnostics." : "Open Live Studio and sign in to the host Google account for “" + this.setup.name + "”.", urgent: true }); }
+        const zoom = platform(c.meet.url) === "zoom";
+        this.set("AUTHENTICATION_REQUIRED", zoom ? "Sign in to Zoom in Live Studio, then return to the meeting." : s.state === "unsupported" ? "Google refused sign-in inside the embedded browser." : "Sign-in to Google is needed.");
+        if (told !== s.state) { told = s.state; this.d.notify({ title: "LectureFlow: sign-in needed", body: zoom ? "Sign in to Zoom in Live Studio, then return to the meeting." : s.state === "unsupported" ? "Google does not allow signing in inside this application. See LectureFlow → System Diagnostics." : "Open Live Studio and sign in to the host Google account for “" + this.setup.name + "”.", urgent: true }); }
         await Promise.race([sleep(5000), this.stopped]);
         continue;
       }
@@ -232,7 +234,7 @@ class Run {
         continue;
       }
       if (s.state === "denied" || s.state === "invalid") {
-        const signed = await this.d.signedIn().catch(() => false);
+        const signed = this.provider === "Google Meet" && await this.d.signedIn().catch(() => false);
         // Refused because nobody is signed in: the meeting view shows Google's sign-in, and the lecture waits for it.
         if (s.state === "denied" && !signed && platform(c.meet.url) === "meet") {
           this.set("AUTHENTICATION_REQUIRED", "Google Meet refused a browser without Google sign-in.");
@@ -240,8 +242,11 @@ class Run {
           await Promise.race([sleep(5000), this.stopped]);
           continue;
         }
-        this.d.notify({ title: "LectureFlow: meeting refused", body: this.setup.name + ": " + (s.state === "invalid" ? "the meeting code is not valid." : "Google Meet did not let the signed-in account join. Ask the host to invite or admit it."), urgent: true });
-        throw Object.assign(Error(s.state === "invalid" ? "Google Meet says the meeting code is not valid." : "Google Meet did not let the signed-in account join: " + (s.detail || "request refused") + ". Ask the host to invite or admit this account."), { code: "MEET_DENIED" });
+        const reason = s.state === "invalid"
+          ? (this.provider === "Zoom" ? (s.detail === "passcode" ? "Zoom rejected the meeting ID or meeting passcode. Check the invitation." : "Zoom rejected the meeting link" + (s.detail === "3001" ? " (3001)" : "") + ". In Lecture Setups, paste the full current Zoom invitation and select Test meeting connection.") : "Google Meet says the meeting code is not valid.")
+          : this.provider + " did not allow this account to join: " + (s.detail || "request refused") + ". Ask the host to invite or admit this account.";
+        this.d.notify({ title: "LectureFlow: meeting refused", body: this.setup.name + ": " + reason, urgent: true });
+        throw Object.assign(Error(reason), { code: "MEET_DENIED" });
       }
       if (s.state === "offline" || s.state === "crashed" || s.state === "ended" || s.state === "other" || s.state === "loading") {
         if (++tries > c.recovery.retries) throw Object.assign(Error("The meeting page could not be opened (" + s.state + ")."), { code: "MEET_UNREACHABLE" });
@@ -286,8 +291,8 @@ class Run {
       this.flags.presentTries++;
       try { await this.d.meet.present(); } catch (e) { this.log("presentation", "Present button: " + e.message, "warning"); }
       const ok = await this.d.meet.waitFor((s) => s.state === "incall" && s.presenting, 20000, 1000);
-      if (ok) { this.flags.presented = true; this.set("BROADCASTING"); this.log("presentation", "Google Meet reports that the lecture window is being presented", "success"); return true; }
-      this.set("PRESENTATION_PERMISSION_REQUIRED", "Google Meet did not start presenting (attempt " + i + ").");
+      if (ok) { this.flags.presented = true; this.set("BROADCASTING"); this.log("presentation", this.provider + " reports that the lecture window is being presented", "success"); return true; }
+      this.set("PRESENTATION_PERMISSION_REQUIRED", this.provider + " did not start presenting (attempt " + i + ").");
       if (i === 1) this.d.notify({ title: "LectureFlow: presenting did not start", body: "Open Live Studio for “" + this.setup.name + "”. The host may need to allow presenting for this account.", urgent: true });
       await Promise.race([sleep(c.recovery.retryIntervalSec * 1000), this.stopped]);
     }
@@ -318,14 +323,14 @@ class Run {
       if (this.c.meet.admit === "auto" && s.asking) m.admit().then((r) => r.ok && this.log("meeting", "Admitted waiting participants (setting: admit automatically)")).catch(() => {});
       if (this.lost) { this.log("meeting", "Meeting connection restored after " + R.dur(Date.now() - this.lost), "success"); this.lost = 0; if (this.c.screenshots.afterReconnect) this.shoot("after reconnection"); if (!["RUNNING", "PAUSED"].includes(this.state)) this.set(this.userPaused ? "PAUSED" : "RUNNING"); }
       if (this.flags.presented && !s.presenting && this.actualStart) {
-        this.log("presentation", "Presenting stopped in Google Meet", "warning", { recovery: "Present again" });
+        this.log("presentation", "Presenting stopped in the meeting", "warning", { recovery: "Present again" });
         this.flags.presented = false;
         if (await this.present()) this.set(this.userPaused ? "PAUSED" : "RUNNING");
       }
       return;
     }
     if (!this.lost) { this.lost = Date.now(); this.flags.reconnects++; this.set("RECONNECTING", "Meeting state: " + s.state); this.log("meeting", "Meeting connection interrupted (" + s.state + ")", "warning"); }
-    if (s.state === "denied" || s.state === "invalid") return this.stop("meeting", "Google Meet removed or refused the account.");
+    if (s.state === "denied" || s.state === "invalid") return this.stop("meeting", this.provider + " removed or refused the account.");
     if (Date.now() - (this.lastFix || 0) < this.c.recovery.retryIntervalSec * 1000) return;
     this.lastFix = Date.now();
     if (this.flags.reconnects > this.c.recovery.retries * 3) return this.stop("meeting", "The meeting connection could not be restored.");
@@ -605,7 +610,7 @@ class Run {
     const need = [];
     if (!connected) need.push(this.fatalReason || why.detail || "The meeting was not joined.");
     else {
-      if (this.setup.media.length && !this.presentedOnce()) need.push("Presenting in Google Meet was not confirmed.");
+      if (this.setup.media.length && !this.presentedOnce()) need.push("Presenting in the meeting was not confirmed.");
       if (this.setup.media.length && !this.flags.played) need.push("The lecture video did not play.");
       if (this.c.recording.enabled && !recs.some((r) => r.status === "valid")) need.push(recs.length ? "The recording did not pass the checks." : "No recording was made.");
       if (this.c.screenshots.enabled && this.shots.seq - this.shots.failed < 1) need.push("No screenshot was captured.");

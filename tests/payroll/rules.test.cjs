@@ -62,7 +62,10 @@ test("totals match the source, reject both duplicate records and invalid compone
   for (const change of [
     { name: "" },
     { e1a: "" },
-    { d4a: "999999" },
+    { net: "" },
+    { earned: "abc" },
+    { payable: "" },
+    { deductions: "" },
     { from: "2026-12-31" },
     { doj: "2026-02-30" },
     { aadhaar: "9" },
@@ -70,4 +73,9 @@ test("totals match the source, reject both duplicate records and invalid compone
   ]) {
     assert.notEqual(validate([{ ...raw, ...change }])[0].status, "Ready");
   }
+});
+test("line items do not overwrite manual totals", () => {
+  const row = validate([{ ...sample(0), e1a: "1", d4a: "999999", net: "12.34", deductions: "0" }])[0];
+  assert.equal(row.status, "Ready");
+  assert.deepEqual([row.payable, row.earned, row.deductions, row.net], [1933400, 2353800, 0, 1234]);
 });

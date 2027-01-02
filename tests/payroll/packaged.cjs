@@ -29,7 +29,7 @@ worker.on("message", (m) => {
   if (m.error) throw Error(m.error);
   switch (m.rid) {
     case 1:
-      assert.equal(m.result.fields.length, 45);
+      assert.equal(m.result.fields.length, 49);
       console.log("Worker launched", Math.round(performance.now() - t), "ms");
       send({ type: "inspect", files: [path.join(testDir, testfile)] });
       break;

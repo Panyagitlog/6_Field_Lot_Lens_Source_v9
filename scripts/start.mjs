@@ -37,7 +37,7 @@ const walk = (f) => {
 };
 for (const f of ["src", "electron", "public", "modules", "web-apps", "scripts", "index.html", "certiscan.html", ".env", "package-lock.json", "vite.config.js", "electron.vite.config.mjs", "tailwind.config.cjs", "postcss.config.cjs"]) walk(f);
 const now = hash.digest("hex"), stamp = "dist/.build-stamp";
-const built = ["dist/index.html", "dist/bulk-mail/index.html", "dist/features/reports/pdfReport.cjs", "out/main/index.cjs", "out/preload/index.cjs"].every((f) => fs.existsSync(f));
+const built = ["dist/index.html", "dist/bulk-mail/index.html", "dist/features/reports/pdfReport.cjs", "out/main/index.cjs", "out/preload/index.cjs", "out/exam-tracker/index.html"].every((f) => fs.existsSync(f));
 if (process.argv.includes("--rebuild") || !built || !fs.existsSync(stamp) || fs.readFileSync(stamp, "utf8") !== now) {
   console.log("Preparing the application. Later starts skip this step.");
   npm("run", "build");

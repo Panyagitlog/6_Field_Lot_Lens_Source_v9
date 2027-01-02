@@ -30,9 +30,51 @@ Deno.serve(async req=>{
     }
     if(body.action==='history'){const {data,error}=await db.from('lotlens_software_releases').select('id,version,status,size_bytes,release_notes,published_at,created_at').order('created_at',{ascending:false}).limit(100);if(error)throw error;return reply(200,{rows:data});}
     if(body.action==='users'){
-      const q=String(body.query||'').trim().slice(0,100);let query=db.from('users').select('auth_user_id,name,employee_code,email,status').not('auth_user_id','is',null).order('name').limit(100);
-      if(q){const clean=q.replace(/[^a-zA-Z0-9@. +'-]/g,'').replace(/'/g,'');if(clean)query=query.or(`name.ilike.%${clean}%,email.ilike.%${clean}%,employee_code.ilike.%${clean}%`);}
-      const {data,error}=await query;if(error)throw error;const ids=(data||[]).map(x=>x.auth_user_id);const accesses=ids.length?await db.from('lotlens_user_access').select('auth_user_id,role,is_active,created_at').in('auth_user_id',ids):{data:[],error:null};if(accesses.error)throw accesses.error;return reply(200,{rows:(data||[]).map(p=>({...p,access:accesses.data?.find(a=>a.auth_user_id===p.auth_user_id)||null}))});
+      const offset=body.offset??0;
+      if(!Number.isSafeInteger(offset)||offset<0)throw new Denied(400,'Invalid page.');
+      const q=String(body.query||'').trim().slice(0,100);
+      let query=db.from('lotlens_admin_directory').select('*',{count:'exact'})
+        .order('name').order('employee_code').order('email').order('auth_user_id');
+      const clean=q.replace(/[^a-zA-Z0-9@. +_-]/g,'');
+      if(clean)query=query.or(`name.ilike.%${clean}%,email.ilike.%${clean}%,employee_code.ilike.%${clean}%`);
+      const {data,error,count}=await query.range(offset,offset+49);
+      if(error)throw error;
+      const rows=(data||[]).map(({role,is_active,allowed_apps,surprise_apps,announcement_enabled,announcement_title,announcement_body,announcement_animation,announcement_image_url,...profile})=>({
+        ...profile,access:role?{role,is_active,allowed_apps,surprise_apps,announcement:announcement_enabled?{
+          enabled:true,title:announcement_title||'',body:announcement_body||'',animation:announcement_animation||'new-year',imageUrl:announcement_image_url||''
+        }:null}:null
+      }));
+      return reply(200,{rows,total:count});
+    }
+    if(body.action==='set-apps'){
+      const apps='allowedApps' in body ? body.allowedApps : 'allowed_apps' in body ? body.allowed_apps : body.apps;
+      if(typeof body.userId!=='string'||! /^[0-9a-f-]{36}$/i.test(body.userId)||
+        (apps!==null&&(!Array.isArray(apps)||apps.length>100||apps.some(id=>typeof id!=='string'||! /^(?:vox_studio|[a-z][a-z0-9-]{0,49})$/.test(id)))))
+        throw new Denied(400,'Invalid application assignment.');
+      const surprises=body.surpriseApps;
+      if(surprises!==undefined && (!Array.isArray(surprises)||surprises.length>100||
+        surprises.some(id=>typeof id!=='string'||! /^(?:vox_studio|[a-z][a-z0-9-]{0,49})$/.test(id)||(apps!==null&&!apps.includes(id)))))
+        throw new Denied(400,'Invalid surprise selection.');
+      const announcement=body.announcement;
+      if(announcement!==undefined && announcement!==null && (typeof announcement!=='object'||typeof announcement.enabled!=='boolean'||
+        typeof announcement.title!=='string'||announcement.title.length>120||typeof announcement.body!=='string'||announcement.body.length>500||
+        (announcement.animation!==undefined&&announcement.animation!=='new-year')||
+        (announcement.imageUrl!==undefined&&(typeof announcement.imageUrl!=='string'||announcement.imageUrl.length>500||
+          (announcement.imageUrl&&(!/^https:\/\//i.test(announcement.imageUrl)||/["'<>]/.test(announcement.imageUrl)))))))
+        throw new Denied(400,'Invalid announcement.');
+      const announcementPatch=announcement===undefined?{}:announcement===null?{
+        announcement_enabled:false,announcement_title:null,announcement_body:null,announcement_animation:'new-year'
+      }:{
+        announcement_enabled:announcement.enabled,announcement_title:announcement.title.trim()||null,
+        announcement_body:announcement.body.trim()||null,announcement_animation:announcement.animation||'new-year',
+        announcement_image_url:announcement.imageUrl?.trim()||null
+      };
+      const {data,error}=await db.from('lotlens_user_access').update({
+        allowed_apps:apps,...(surprises===undefined?{}:{surprise_apps:[...new Set(surprises)]}),...announcementPatch
+      })
+        .eq('auth_user_id',body.userId).eq('role','HO').select('auth_user_id').single();
+      if(error||!data)throw new Denied(409,'Could not save application access. Check the employee assignment.');
+      return reply(200,{ok:true});
     }
     if(body.action==='set-ho'){
       if(typeof body.userId!=='string'||! /^[0-9a-f-]{36}$/i.test(body.userId)||typeof body.active!=='boolean')throw new Denied(400,'Invalid employee.');

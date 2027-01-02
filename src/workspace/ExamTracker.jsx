@@ -17,7 +17,6 @@ export default function ExamTracker({ light }) {
     try { await ws("exam.open"); setReady(true); } catch (e) { setError(e.message); }
   };
   useEffect(() => { start(); }, []);
-  useEffect(() => { if (ready) ws("exam.place", { rect: null, light }).catch(() => {}); }, [light]);
   useEffect(() => {
     if (!ready) return;
     const e = box.current;
@@ -52,7 +51,7 @@ export default function ExamTracker({ light }) {
       window.removeEventListener("resize", ask); window.removeEventListener("ll:view-cover", ask); document.removeEventListener("scroll", ask, true);
       ws("exam.place", { rect: null }).catch(() => {});
     };
-  }, [ready]);
+  }, [ready, light]);
   return (
     <section className="et-host">
       {error && <Problem text={error} retry={start} />}

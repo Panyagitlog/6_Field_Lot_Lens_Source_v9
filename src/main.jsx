@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import "./styles/theme.css";
 import "./styles/brand.css";
+import "./styles/theme-polish.css";
 class Boundary extends React.Component {
   state = { error: null };
   static getDerivedStateFromError(error) { return { error }; }
@@ -23,3 +24,7 @@ import "./studio/responsive.css";
 import "./workspace/workspace.css";
 import "./studio/luxe.css";
 import "./studio/glass.css";
+
+import "./styles/workspace-collections.css";
+
+import "./styles/aura.css";

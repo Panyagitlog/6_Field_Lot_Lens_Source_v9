@@ -779,7 +779,8 @@ export default function AuthGate({ children }) {
     let active=true,timer;
     const verify=()=>api.authorize(accessToken).then(a=>{
       if(!active)return;
-      verified.current=Date.now();setEntitlement(a);setDenied("");setOffline("");timer=setTimeout(verify,15*60*1000);
+      if(a.role==="HO" && a.allowedApps===undefined) throw Error("Application permissions are missing. Fully exit Lot Lens and reopen the updated desktop client.");
+      verified.current=Date.now();setEntitlement(a);setDenied("");setOffline("");timer=setTimeout(verify,60*1000);
     }).catch(e=>{
       if(!active)return;
       const text=e.message||"Access denied.";
@@ -793,8 +794,10 @@ export default function AuthGate({ children }) {
     });
     verify();
     const back=()=>{clearTimeout(timer);verify();};
+    const focus=()=>{if(Date.now()-verified.current>15000)back();};
+    window.addEventListener("focus",focus);
     window.addEventListener("online",back);
-    return()=>{active=false;clearTimeout(timer);window.removeEventListener("online",back);};
+    return()=>{active=false;clearTimeout(timer);window.removeEventListener("focus",focus);window.removeEventListener("online",back);};
   },[accessToken,attempt]);
 
   if (supabaseConfigError) return <ConfigurationErrorScreen />;
@@ -815,5 +818,5 @@ export default function AuthGate({ children }) {
   if(denied)return <AuthPage><h1 className="cyber-title">Access unavailable</h1><p className="cyber-error">{denied}</p><button className="cyber-submit" onClick={signOut}>Sign out</button></AuthPage>;
   if(offline&&(!entitlement||entitlement.id!==user.id))return <AuthPage><h1 className="cyber-title">No connection to the server</h1><p className="cyber-error" role="alert">{offline} The app tries again by itself.</p><button className="cyber-submit" onClick={()=>retry(n=>n+1)}>Try again now</button><button className="cyber-link" onClick={signOut}>Sign out</button></AuthPage>;
   if(!entitlement||entitlement.id!==user.id)return <LoadingScreen/>;
-  return children({ user, profile:entitlement.profile, role:entitlement.role,lastSignIn:entitlement.lastSignIn, signOut, signingOut: pending === "signout", error: offline || error, notice });
+  return children({ user, profile:entitlement.profile, role:entitlement.role, allowedApps:entitlement.allowedApps, surpriseApps:entitlement.surpriseApps, announcement:entitlement.announcement,lastSignIn:entitlement.lastSignIn, signOut, signingOut: pending === "signout", error: offline || error, notice });
 }

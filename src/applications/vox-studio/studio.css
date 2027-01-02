@@ -1,0 +1,208 @@
+.vs {
+  --paper: #f8fbf9;
+  --ink: #101914;
+  --line: #d2e5db;
+  --accent: #087f5b;
+  background: var(--paper);
+  color: var(--ink);
+  padding: clamp(12px, 2vw, 30px);
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  overflow: auto;
+  min-height: 0;
+  height: 100%;
+  font:
+    14px/1.5 "Segoe UI",
+    sans-serif;
+  grid-template-columns: minmax(0, 1fr);
+}
+.vs-dark {
+  --paper: #101914;
+  --ink: #f8fbf9;
+  --line: #33493f;
+  --accent: #aaffaa;
+  color-scheme: dark;
+}
+.vs :is(header, nav, footer, aside, article, .vs-line, [role="status"]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.vs header div,
+.vs .vs-line small {
+  margin-right: auto;
+}
+.vs header b {
+  font-size: 23px;
+  letter-spacing: -1px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.vs header svg,
+.vs article svg {
+  color: var(--accent);
+}
+.vs small {
+  font-size: 12px;
+  opacity: 0.82;
+}
+.vs
+  :is(
+    button,
+    .vs-btn,
+    select,
+    input:not([type="checkbox"], [type="range"], [hidden]),
+    textarea,
+    summary
+  ) {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 9px 13px;
+  font: inherit;
+  max-width: 100%;
+}
+.vs :is(button, .vs-btn, summary) {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+  transition: transform 0.18s ease;
+}
+.vs :is(button, .vs-btn):hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+}
+.vs button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.vs nav {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.vs nav button {
+  border-color: transparent;
+}
+.vs button[aria-pressed="true"],
+.vs button.primary {
+  background: #afffb4;
+  color: #0e3928;
+}
+.vs article,
+.vs footer,
+.vs [role="status"],
+.vs aside {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: 0 8px 24px #14382508;
+}
+.vs article :is(h2, p, textarea, .vs-line) {
+  width: 100%;
+  margin: 0;
+}
+.vs article .vs-line {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.vs h2 {
+  font-size: 18px;
+  letter-spacing: -0.4px;
+}
+.vs label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.vs input {
+  accent-color: var(--accent);
+}
+.vs-stage {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 50% 135%, #245742, transparent 65%), #101d1c;
+  color: #e3fff1;
+  border-radius: 22px;
+  padding: 20px;
+}
+.vs-stage .vs-line {
+  justify-content: center;
+}
+.vs-stage .vs-line:first-child {
+  justify-content: space-between;
+  color: #aaffaa;
+  font: 12px monospace;
+}
+.vs-stage p {
+  position: absolute;
+  top: 37%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  padding: 0 12px;
+}
+.vs-scroll {
+  overflow-x: auto;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 49px, #ffffff0b 49px 50px),
+    linear-gradient(transparent 49.6%, #ffffff17 50%, transparent 50.4%);
+}
+.vs canvas {
+  height: 164px;
+  display: block;
+  cursor: crosshair;
+}
+.vs button.record {
+  background: #ff5263;
+  color: #101914;
+  border: none;
+  border-radius: 28px;
+  padding: 13px 24px;
+}
+.vs footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--paper);
+  box-shadow: 0 -4px 22px #10191410;
+}
+.vs audio {
+  flex: 1;
+  min-width: 170px;
+  height: 38px;
+}
+.vs details[open] {
+  width: 100%;
+}
+.vs [role="status"] {
+  border-color: #ffb547;
+  overflow-wrap: anywhere;
+}
+.vs :is(p, small) {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 780px) {
+  .vs nav {
+    flex-wrap: nowrap;
+    overflow: auto;
+  }
+  .vs nav button {
+    white-space: nowrap;
+  }
+  .vs footer {
+    position: static;
+  }
+  .vs-stage {
+    padding: 12px;
+  }
+  .vs canvas {
+    height: 120px;
+  }
+}

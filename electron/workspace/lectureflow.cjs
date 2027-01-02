@@ -12,7 +12,7 @@ const Q = require("./lf-quality.cjs");
 const { Store } = require("./lf-db.cjs");
 const { createGoogle } = require("./lf-google.cjs");
 const { Run, readiness, withDefaults, DEFAULTS, writeReports, fetchAttendance, model, copyVerified } = require("./lf-run.cjs");
-const { meetUrl, meetingUrl } = require("./lf-meet.cjs");
+const { meetUrl, platform } = require("./lf-meet.cjs");
 const fail = (message, code = "INPUT") => Object.assign(Error(message), { code });
 const VIDEO = ["mp4", "m4v", "mov", "mkv", "webm", "avi"];
 const HORIZON = 400; // days of future lectures kept in the database
@@ -173,7 +173,7 @@ function createLectureFlow({ dir, protect, audit, ui, emit, who, current, can, r
     if (!name) e.push("Enter a lecture setup name.");
     const cfg = {
       info: Object.fromEntries(Object.keys(DEFAULTS.info).map((k) => [k, str(c.info[k], k, k === "description" ? 2000 : 200)])),
-      meet: { url: str(c.meet.url, "Meeting link", 200).trim(), role: oneOf(c.meet.role, "role", ["host", "participant"]), mic: bool(c.meet.mic), camera: bool(c.meet.camera), admit: oneOf(c.meet.admit, "admission", ["manual", "auto"]), end: oneOf(c.meet.end, "end", ["leave", "end-all"]), name: str(c.meet.name ?? "LectureFlow", "Display name", 60).trim() || "LectureFlow", passcode: str(c.meet.passcode ?? "", "Passcode", 40).trim(), muteAll: bool(c.meet.muteAll), camerasOff: bool(c.meet.camerasOff) },
+      meet: { url: str(c.meet.url, "Meeting link", 2048).trim(), role: oneOf(c.meet.role, "role", ["host", "participant"]), mic: bool(c.meet.mic), camera: bool(c.meet.camera), admit: oneOf(c.meet.admit, "admission", ["manual", "auto"]), end: oneOf(c.meet.end, "end", ["leave", "end-all"]), name: str(c.meet.name ?? "LectureFlow", "Display name", 60).trim() || "LectureFlow", passcode: str(c.meet.passcode ?? "", "Passcode", 40).trim(), muteAll: bool(c.meet.muteAll), camerasOff: bool(c.meet.camerasOff) },
       output: { folder: c.output.folder ? V.absPath(c.output.folder, "Output folder") : "", subfolders: c.output.subfolders !== false, localFirst: bool(c.output.localFirst), recordingName: str(c.output.recordingName, "Recording name", 80) || "Google_Meet_Recording", screenshotName: str(c.output.screenshotName, "Screenshot name", 80) || "Screenshot_{n}_{time}", reportName: str(c.output.reportName, "Report name", 80) || "{lecture}_{date}" },
       schedule: { mode: oneOf(c.schedule.mode, "mode", ["once", "recurring", "custom"]), startDate: str(c.schedule.startDate, "Start date", 10), endDate: str(c.schedule.endDate, "End date", 10), startTime: str(c.schedule.startTime, "Start time", 5), endTime: str(c.schedule.endTime, "End time", 5), tz: str(c.schedule.tz, "Time zone", 60) || "Asia/Kolkata", days: V.arr(c.schedule.days || [], "days", 7).map(Number), dates: V.arr(c.schedule.dates || [], "dates", 1000).map(String), excluded: V.arr(c.schedule.excluded || [], "excluded", 1000).map(String), prepMinutes: num(c.schedule.prepMinutes ?? 5, "Preparation time", 0, 60) },
       recording: { enabled: bool(c.recording.enabled), resolution: oneOf(c.recording.resolution, "resolution", Object.keys(Q.RES)), fps: num(c.recording.fps, "Frame rate", 5, 60), limitMB: num(c.recording.limitMB, "Size limit", 0, 100000), bitrateKbps: num(c.recording.bitrateKbps || 0, "Bitrate", 0, 100000), codec: oneOf(c.recording.codec, "codec", ["hevc", "h264"]), segmentMin: num(c.recording.segmentMin || 0, "Segment length", 0, 600), meetAudio: c.recording.meetAudio !== false, lectureAudio: c.recording.lectureAudio !== false, micAudio: c.recording.micAudio === true, micNoise: oneOf(c.recording.micNoise || "standard", "noise cancelling", ["off", "standard", "strong"]), micDevice: str(c.recording.micDevice || "", "microphone", 300), deleteMaster: c.recording.deleteMaster !== false },
@@ -183,7 +183,10 @@ function createLectureFlow({ dir, protect, audit, ui, emit, who, current, can, r
       recovery: { retries: num(c.recovery.retries, "Retries", 0, 10), retryIntervalSec: num(c.recovery.retryIntervalSec, "Retry interval", 5, 600), missed: oneOf(c.recovery.missed, "missed", ["join-late", "skip"]), lateLimitMin: num(c.recovery.lateLimitMin, "Late limit", 0, 240), network: "retry", playback: "resume", recording: oneOf(c.recovery.recording, "recording", ["restart", "continue"]) },
       presentation: { openingTitle: str(c.presentation.openingTitle, "Opening title", 200), openingText: str(c.presentation.openingText, "Opening text", 500), closingTitle: str(c.presentation.closingTitle, "Closing title", 200), closingText: str(c.presentation.closingText, "Closing text", 500), badge: c.presentation.badge !== false, showWindow: c.presentation.showWindow !== false },
     };
-    if (!meetingUrl(cfg.meet.url)) e.push("Enter a Google Meet link like https://meet.google.com/abc-defg-hij or a Zoom link like https://zoom.us/j/123456789.");
+    const detected = platform(cfg.meet.url);
+    if (!detected || (c.meet.provider && c.meet.provider !== detected)) {
+      e.push(c.meet.provider === "zoom" ? "Enter a Zoom invitation link including the meeting ID, or change the platform." : c.meet.provider === "meet" ? "Enter a Google Meet link like https://meet.google.com/abc-defg-hij, or change the platform." : "Enter a Google Meet link or a Zoom invitation link.");
+    }
     if (!cfg.output.folder) e.push("Choose an output folder.");
     e.push(...T.check(cfg.schedule));
     if (cfg.meet.end === "end-all" || cfg.completion.endForAll) { cfg.completion.endForAll = cfg.meet.role === "host"; if (cfg.meet.role !== "host") e.push("Only a host can end the meeting for everyone."); }
@@ -226,7 +229,7 @@ function createLectureFlow({ dir, protect, audit, ui, emit, who, current, can, r
       recent: st.history({ limit: 8 }),
       reports: st.reports(null, 8),
       google: google.status(),
-      meet: drivers.meet.state(),
+      meet: drivers.meet.state(), zoomLecture: platform(runner?.c.meet.url) === "zoom",
       signedIn: await drivers.signedIn().catch(() => false),
       meetShown: !!drivers.meet.shown?.(),
       meetFull: !!drivers.meet.full?.(),
@@ -328,7 +331,7 @@ function createLectureFlow({ dir, protect, audit, ui, emit, who, current, can, r
       if (noise !== undefined) o.noise = oneOf(noise, "noise cancelling", ["off", "standard", "strong"]);
       return runner.audio(o);
     },
-    "lectureflow.browser": ({ url, show = true } = {}) => { engine(); const u = url ? str(url, "url", 200) : runner?.c.meet.url || "https://meet.google.com/"; drivers.meet.open(u, show === true); },
+    "lectureflow.browser": ({ url, show = true } = {}) => { engine(); const u = url ? str(url, "url", 2048) : runner?.c.meet.url || "https://meet.google.com/"; drivers.meet.open(u, show === true); },
     "lectureflow.view": ({ show, rect, full, nav } = {}) => {
       engine();
       if (rect !== undefined) { const n = (k) => { const v = Number(rect?.[k]); if (!Number.isFinite(v) || v < 0 || v > 20000) throw fail("Wrong place."); return Math.round(v); }; drivers.meet.place(rect ? { x: n("x"), y: n("y"), width: n("width"), height: n("height") } : null); }
@@ -337,7 +340,7 @@ function createLectureFlow({ dir, protect, audit, ui, emit, who, current, can, r
       if (nav) drivers.meet.nav(oneOf(nav, "nav", ["back", "forward", "reload", "zoomIn", "zoomOut", "zoomReset"]));
     },
     /** Google sign-in in the meeting view; afterwards Google continues to the meeting link. */
-    "lectureflow.signIn": ({ url } = {}) => { engine(); const u = url ? str(url, "url", 200) : runner?.c.meet.url || ""; drivers.meet.signIn(meetUrl(u) ? u : undefined); },
+    "lectureflow.signIn": ({ url, provider } = {}) => { engine(); if (provider === "zoom") { if (drivers.meet.state().state === "incall") throw fail("Leave the current meeting before switching accounts."); drivers.meet.zoomSignIn(); return; } const u = url ? str(url, "url", 2048) : runner?.c.meet.url || ""; drivers.meet.signIn(meetUrl(u) ? u : undefined); },
     "lectureflow.signOut": async () => { engine(); if (runner) throw fail("A lecture is running.", "BUSY"); if (await ui.confirm({ message: "Sign the meeting browser out of Google?", detail: "Scheduled lectures need the Google sign-in again before they can join.", action: "Sign out" })) await drivers.meet.signOut(); },
     "lectureflow.pickVideos": async () => {
       engine();

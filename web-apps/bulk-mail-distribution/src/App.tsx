@@ -1,17 +1,23 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FileText, GraduationCap, LogOut, Wallet } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FileText, GraduationCap, LogOut, Megaphone, Wallet } from 'lucide-react';
 import { supabase } from './lib/supabase';
-import { apps, type MailApp } from './lib/apps';
+import { apps } from './lib/apps';
 import { connect, type Server } from './lib/server';
+import { BroadcastsWorkspace } from './BroadcastsWorkspace';
 import { Workspace } from './Workspace';
 import { useTools } from './steps/dialog';
 
 const ICONS = [FileText, GraduationCap, Wallet];
 const NOTES = ['Enrollment letters', 'University documents', 'Monthly payments'];
+const CHOICES = [
+  ...apps.map((app, i) => ({ ...app, Icon: ICONS[i], note: NOTES[i] })),
+];
 const CHECKING: Server = { mode: 'checking', missing: [], webhook: false, schedule: false };
 
 export default function DMCFSBulkApp() {
-  const [active, setActive] = useState<MailApp>(apps[0]);
+  const [section, setSection] = useState<'home' | 'edu' | 'broadcasts'>('home');
+  const [activeId, setActiveId] = useState<string>(apps[0].id);
+  const active = CHOICES.find(choice => choice.id === activeId) || CHOICES[0];
   const [busy, setBusy] = useState(false);
   const { ask } = useTools();
   const [userId, setUserId] = useState('');
@@ -37,11 +43,16 @@ export default function DMCFSBulkApp() {
   useEffect(() => { if (userId) void check(); }, [userId, check]);
   const tabs = useRef<HTMLDivElement>(null);
   const keys = (e: React.KeyboardEvent) => {
+    if (section !== 'edu') return;
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!step || busy) return;
-    const next = (apps.indexOf(active) + step + apps.length) % apps.length;
-    setActive(apps[next]); (tabs.current?.children[next] as HTMLElement)?.focus();
+    const next = (CHOICES.findIndex(choice => choice.id === active.id) + step + CHOICES.length) % CHOICES.length;
+    setActiveId(CHOICES[next].id); (tabs.current?.children[next] as HTMLElement)?.focus();
   };
+  const title = section === 'home' ? 'Mail Studio' : section === 'edu' ? 'Edu Mail Studio' : 'Broadcasts (Marketing)';
+  const subtitle = section === 'home' ? 'Choose an application to continue.'
+    : section === 'edu' ? `${active.title} · ${active.description}`
+    : 'Create and manage opted-in marketing campaigns.';
 
   if (!userId) return <main className="m-login"><form className="m-card" onSubmit={async e => { e.preventDefault(); const { error } = await supabase.auth.signInWithPassword({ email: login.email, password: login.password }); setLogin(l => ({ ...l, error: error?.message || '' })); }}>
     <img src="../art/bulk-mail.png" alt="" width={84} height={84} />
@@ -54,12 +65,33 @@ export default function DMCFSBulkApp() {
   return <div className="m-shell">
     <header className="m-top">
       <img src="../art/bulk-mail.png" alt="" />
-      <div className="m-title"><h1>{active.title}</h1><p>{active.description}</p></div>
-      <div className="m-apps" role="tablist" aria-label="Mail application" ref={tabs} onKeyDown={keys}>{apps.map((app, i) => { const Icon = ICONS[i], on = app.id === active.id; return <button key={app.id} role="tab" aria-selected={on} tabIndex={on ? 0 : -1} className={'app-switch' + (on ? ' selected' : '')} disabled={busy && !on} title={busy && !on ? 'Wait for the current upload to finish' : NOTES[i]} onClick={() => setActive(app)}><Icon size={16} />{app.short}</button>; })}</div>
+      <div className="m-title"><h1>{title}</h1><p>{subtitle}</p></div>
+      {section !== 'home' && <button className="btn" disabled={busy} onClick={() => setSection('home')}><ArrowLeft size={16} />All applications</button>}
+      {section === 'edu' && <div className="m-apps" role="tablist" aria-label="Edu Mail Studio application" ref={tabs} onKeyDown={keys}>{CHOICES.map((choice) => { const Icon = choice.Icon, on = choice.id === active.id; return <button key={choice.id} role="tab" aria-selected={on} tabIndex={on ? 0 : -1} className={'app-switch' + (on ? ' selected' : '')} disabled={busy && !on} title={busy && !on ? 'Wait for the current upload to finish' : choice.note} onClick={() => setActiveId(choice.id)}><Icon size={16} />{choice.short}</button>; })}</div>}
       <ServerBadge server={server} onRetry={check} />
       <button className="btn quiet icon" disabled={busy} aria-label="Sign out" title="Sign out" onClick={async () => { if (await ask({ title: 'Sign out of Mail Studio?', body: 'A campaign that is sending will pause until someone signs in again.', yes: 'Sign out' })) void supabase.auth.signOut(); }}><LogOut size={16} /></button>
     </header>
-    {apps.map(app => <div key={`${userId}-${app.id}`} hidden={active.id !== app.id}><Workspace app={app} server={server} visible={active.id === app.id} onBusy={setBusy} /></div>)}
+    {section === 'home' && <main className="m-launcher">
+      <div className="m-launcher-heading"><h2>Choose your Mail Studio</h2><p>Pick the workspace you need. Each opens its own tools and campaign history.</p></div>
+      <div className="m-launcher-grid">
+        <button className="m-launch-card" onClick={() => setSection('edu')}>
+          <span className="m-launch-icon"><GraduationCap size={25} /></span>
+          <span className="m-launch-title">Edu Mail Studio</span>
+          <span className="m-launch-description">Prepare and send student documents with validation and delivery tracking.</span>
+          <span className="m-launch-items">Enrollment Letters · JAIN Certificates · Stipend Payslips</span>
+          <span className="m-launch-open">Open Edu Mail Studio <ArrowRight size={17} /></span>
+        </button>
+        <button className="m-launch-card broadcast" onClick={() => setSection('broadcasts')}>
+          <span className="m-launch-icon"><Megaphone size={25} /></span>
+          <span className="m-launch-title">Broadcasts (Marketing)</span>
+          <span className="m-launch-description">Create campaigns for opted-in contacts, with unsubscribe handling and campaign reports.</span>
+          <span className="m-launch-items">CSV audience · Custom message · Delivery history</span>
+          <span className="m-launch-open">Open Broadcasts <ArrowRight size={17} /></span>
+        </button>
+      </div>
+    </main>}
+    {apps.map(app => <div key={`${userId}-${app.id}`} hidden={section !== 'edu' || active.id !== app.id}><Workspace app={app} server={server} visible={section === 'edu' && active.id === app.id} onBusy={setBusy} /></div>)}
+    <div hidden={section !== 'broadcasts'}><BroadcastsWorkspace server={server} /></div>
   </div>;
 }
 

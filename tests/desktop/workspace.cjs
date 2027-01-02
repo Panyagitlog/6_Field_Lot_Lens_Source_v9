@@ -1,11 +1,11 @@
 // Real Electron run of the enterprise workspace against a throwaway test NAS. HTTPS is served by local doubles.
-// Usage: electron tests/desktop/workspace.cjs [--shots <folder>] [--part 1..14]. Never point this at production folders.
+// Usage: electron tests/desktop/workspace.cjs [--shots <folder>] [--part 1..17]. Never point this at production folders.
 delete process.env.ELV_DEV;
 const fs = require("node:fs"), path = require("node:path"), assert = require("node:assert/strict");
 const { app, session, BrowserWindow, dialog, shell } = require("electron");
 const { temp, letter, photo } = require("../workspace/helpers.cjs");
 const arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? "" : process.argv[i + 1]; };
-const shots = arg("--shots"), part = arg("--part"), role = ["3", "6"].includes(part) ? "SUPER_ADMIN" : "HO";
+const shots = arg("--shots"), part = arg("--part"), role = ["3", "6", "access-admin"].includes(part) ? "SUPER_ADMIN" : "HO";
 if (shots) fs.mkdirSync(shots, { recursive: true }), app.commandLine.appendSwitch("force-device-scale-factor", "2");
 const data = temp("desk"), nas = temp("nas"), out = temp("out"), ws = path.join(nas, "WILP USER 9", "DMCFS DataHub");
 const n = (...p) => path.join(nas, ...p);
@@ -21,18 +21,34 @@ shell.openPath = async (p) => (opened.push(p), "");
 shell.showItemInFolder = (p) => opened.push(p);
 const user = { id: "12345678-1234-1234-1234-123456789abc", email: "operator@example.test", user_metadata: { display_name: "WILP Team" }, aud: "authenticated" };
 const now = (Date.now() / 1000) | 0, b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url"), token = b64({ alg: "HS256", typ: "JWT" }) + "." + b64({ exp: now + 3600, sub: user.id }) + ".ZGVtbw";
-function reply(url) {
+function reply(url, options) {
   const p = new URL(url).pathname;
   if (p === "/auth/v1/token") return { access_token: token, refresh_token: "fictional", expires_in: 3600, expires_at: now + 3600, user, token_type: "bearer" };
   if (p === "/auth/v1/user") return user;
-  if (p.includes("lotlens_user_access")) return [{ role, is_active: true }];
+  if (p.includes("lotlens_user_access")) return [{ role, is_active: true, surprise_apps: part === "gift" ? ["sync"] : [], allowed_apps: part === "access-ho" || part === "access-wilp" ? selectedApps : null }];
   if (p.includes("/rest/v1/users")) return [{ name: "WILP Team", status: "ACTIVE" }];
   if (p.includes("lotlens-update-check")) return { release: null };
+  if (p.includes("lotlens-admin") && part === "access-admin") {
+    const body = JSON.parse(options.body);
+    const id = "33333333-4444-5555-6666-777777777777";
+    if (body.action === "set-apps") {
+      assert.equal(body.userId, id);
+      assert.deepEqual(body.allowedApps, selectedApps);
+      assert.deepEqual(body.surpriseApps, ["whatsapp"]);
+      savedApps = body.allowedApps;
+      savedSurprises = body.surpriseApps;
+      return { ok: true, allowed_apps: savedApps, surprise_apps: savedSurprises };
+    }
+    return { rows: [{ auth_user_id: id, name: "Training", status: "ACTIVE", access: {role:"HO", is_active:true, allowed_apps:savedApps, surprise_apps:savedSurprises} }] };
+  }
   if (p.includes("lotlens-admin")) return { rows: [] };
   return [];
 }
+const selectedApps = part === "access-wilp" ? "checker extraction certi sort payslip letter ojt bulk-mail sidh exam split compress studio datahub connect vox sync data".split(" ") : ["whatsapp", "lectureflow", "vox"];
+let savedApps = null;
+let savedSurprises = [];
 let down = false;
-global.fetch = async (u) => { if (down) throw new TypeError("fetch failed"); return new Response(JSON.stringify(reply(u)), { status: 200, headers: { "content-type": "application/json" } }); };
+global.fetch = async (u, options) => { if (down) throw new TypeError("fetch failed"); return new Response(JSON.stringify(reply(u, options)), { status: 200, headers: { "content-type": "application/json" } }); };
 app.whenReady().then(() => session.defaultSession.protocol.handle("https", (req) => new Response(JSON.stringify(reply(req.url)), { headers: { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "*" } })));
 const problems = [];
 app.on("web-contents-created", (_, wc) => wc.on("console-message", (e) => e.level === "error" && problems.push(e.message)));
@@ -85,7 +101,32 @@ app.whenReady().then(async () => {
     await until("!!" + sel("input[type=password]"), "sign-in form");
     if (!part || part === "1") await shot("01-sign-in");
     await js(`(()=>{const set=(e,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(e,v);e.dispatchEvent(new Event("input",{bubbles:true}))};const p=document.querySelector("input[type=password]");set([...document.querySelectorAll("input")].find(i=>i!==p&&i.type!=="checkbox"),"operator@example.test");set(p,"fictional-password");p.form?p.form.requestSubmit():0})()`);
-    await until("!!" + sel(".w-hello"), "home after sign-in");
+    await until("!!" + sel(".w-hello,.wc-dashboard"), "home after sign-in");
+    if (part === "gift") await check("locked gift replaces MasterSync", async () => {
+      await until("!!document.querySelector('.ll-gift')");
+      assert.equal(await js("document.querySelectorAll('[data-app=sync],.wc-feature').length"),0);
+      await press("Applications");
+      assert.equal(await js("document.querySelector('.w-apps').innerText.includes('MasterSync')"),false);
+    });
+    if (part === "access-admin") await check("save three applications using v4 request and reload", async () => {
+      await press("Administration"); await press("User Management"); await press("Edit applications");
+      await press("Clear all");
+      for (const label of ["WhatsApp Scheduler","LectureFlow","Vox Studio"]) await press(label,"fieldset");
+      await press("Mark WhatsApp Scheduler", "fieldset");
+      await press("Save access");
+      await has("WhatsApp Scheduler, LectureFlow, Vox Studio");
+      assert.deepEqual(savedApps,selectedApps);
+      await press("Edit applications");
+      await until("!!document.querySelector('[aria-label=\"Remove surprise from WhatsApp Scheduler\"][aria-pressed=\"true\"]')", "saved ribbon selection");
+      await press("Cancel", "fieldset");
+    });
+    if (part === "access-ho" || part === "access-wilp") await check("restricted HO home and application menu", async () => {
+      assert.deepEqual(await js("[...document.querySelectorAll('.w-enter[data-app]')].map(b=>b.dataset.app).sort()"), [...selectedApps].sort());
+      await press("Applications");
+      await until("document.querySelectorAll('.w-apps button').length===" + selectedApps.length + "");
+      await press("Vox Studio", ".w-apps");
+      await until("!!document.querySelector('.ll-deck.inside, .ll-deck [class*=vx-]')", "assigned Vox Studio opens");
+    });
     if (!part || part === "1") {
       await check("home: 18 applications, no sidebar, live health", async () => { assert.equal(await js("document.querySelectorAll('.w-main .w-enter').length"), 18); assert.equal(await js("document.querySelectorAll('.ll-dock').length"), 0); await until("[...document.querySelectorAll('.w-states .ok')].length>=2"); assert.equal(await js("[...document.querySelectorAll('.ll-top button')].some(b=>/Admin/.test(b.innerText))"), false, "HO must not see Administration"); await fits("home"); await shot("02-home-dark"); });
       await check("home: selected files offer the right applications", async () => { picks.push([n("WILP USER 2", "Combined letters.pdf"), n("WILP USER 3", "Copy of Letter 1.pdf")]); await press("Choose or drop files"); await has("2 files"); const offered = await js("[...document.querySelectorAll('[aria-label=\"Use these files\"] button')].map(b=>b.innerText)"); assert.deepEqual(offered, ["Verify against Excel", "Extract to Excel", "Reduce size", "Merge", "Make searchable", "Split"]); await shot("02-home-files"); await press("Merge"); await until("document.querySelectorAll('.w-files li').length===2"); await has("Combine PDFs in the order shown."); await js("window.confirm=()=>true"); await home(); picks.push([n("WILP USER 2", "Combined letters.pdf")]); await press("Choose or drop files"); await press("Extract to Excel"); await until("document.querySelector('.extract-file')?.innerText.includes('Combined letters.pdf')"); await js("window.confirm=()=>true"); await home(); });
@@ -147,7 +188,22 @@ app.whenReady().then(async () => {
     if (part === "11" || part === "12") await require("./vox.cjs")({ js, until, press, click, type, has, shot, fits, theme, app_, sel, check, n, picks, answers, opened, delay, w, wc, weak, data, home }, part);
     if (part === "13" || part === "14") await require("./data.cjs")({ js, until, press, click, type, has, shot, fits, theme, app_, sel, check, picks, answers, opened, delay, w, wc, weak, home, out, data }, part);
     if (part === "7" || part === "8") await require("./whatsapp.cjs")({ js, until, press, click, type, has, shot, fits, theme, app_, sel, check, n, picks, answers, delay, wc, weak }, part);
+    if (part === "apps") {
+      const { catalog } = await import("../../src/workspace/catalog.js");
+      for (const [id, title] of catalog) await check("open " + id, async () => {
+        await app_(id);
+        await delay(1000);
+        const screen = await js("document.body.innerText");
+        assert.ok(screen.includes(title), screen);
+        assert.ok(screen.trim() && !/Something went wrong|Cannot find module|is not defined/i.test(screen), screen);
+        if (id === "exam") {
+          const view = require("electron").webContents.getAllWebContents().find(c => c.getURL().includes("exam-tracker"));
+          assert.ok(view && await view.executeJavaScript("document.body.innerText.trim().length > 0"), screen);
+        }
+      });
+    }
     if (part === "15") await require("./lectureflow.cjs")({ js, until, press, click, type, has, shot, fits, theme, app_, sel, check, picks, answers, delay, wc, weak, out });
+    if (part === "16" || part === "17") await require("./sync.cjs")({ js, until, press, click, type, has, shot, fits, theme, app_, sel, check, picks, opened, delay, w, weak, data }, part);
     assert.deepEqual(snapshot(), before, "NAS originals must not change");
     console.log("ok  every NAS original is unchanged (SHA-256 and modified time)");
     const real = problems.filter((p) => !/Autofill|Content Security Policy.*style/i.test(p));
@@ -157,6 +213,7 @@ app.whenReady().then(async () => {
     app.exit(0);
   } catch (e) {
     console.log("FAIL after " + done.length + ": " + e.stack);
+    if (problems.length) console.log("CONSOLE ERRORS\n" + [...new Set(problems)].slice(0, 10).join("\n").slice(0, 4000));
     try { fs.writeFileSync(path.join(shots || data, "FAIL-" + (part || "all") + ".png"), (await wc.capturePage()).toPNG()); console.log(path.join(shots || data, "FAIL-" + (part || "all") + ".png")); } catch { /* No window. */ }
     app.exit(1);
   }

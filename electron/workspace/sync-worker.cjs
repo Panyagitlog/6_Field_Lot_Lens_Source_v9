@@ -2,7 +2,7 @@
 // The Master Sync Studio process. It keeps the project databases, watches the source folders and publishes the master
 // workbooks, so heavy reading never blocks the window. It keeps running while the window is minimised. No internet.
 const fs = require("node:fs"), path = require("node:path");
-const { openStore, list, memory } = require("./sync/store.cjs"), W = require("./sync/watch.cjs"), P = require("./sync/publish.cjs"), { createPipeline, revive, shown, showKey, pool } = require("./sync/pipeline.cjs"), { createCombiner } = require("./sync/combine.cjs");
+const { openStore, list, memory } = require("./sync/store.cjs"), W = require("./sync/watch.cjs"), P = require("./sync/publish.cjs"), { createPipeline, revive, shown, showKey, pool } = require("./sync/pipeline.cjs"), { createCombiner } = require("./sync/combine.cjs"), { createUnifier, own } = require("./sync/unify.cjs");
 const fail = (m, code = "INPUT") => Object.assign(Error(m), { code });
 const open = new Map(); // id → { pipe, store, watcher, timer, project, home }
 const send = (m) => { if (process.connected) process.send(m, () => {}); };
@@ -14,11 +14,12 @@ async function get({ project, home, settle, who, dbKey }) {
   if (!project?.id) throw fail("The project is missing.");
   let o = open.get(project.id);
   require("./sync/secret.cjs").use(project.id, dbKey || "");
-  // A combine project stacks the source sheets as they are (sync/combine.cjs); the others build the keyed master.
-  const make = () => (project.kind === "combine" ? createCombiner : createPipeline)({ project, store: o.store, settle: settle ?? 1000, emit: tell(project.id), who: () => o.who });
+  // A combine project stacks the source sheets as they are (sync/combine.cjs), a template project fills an uploaded template
+  // and colours problems (sync/unify.cjs); the others build the keyed master.
+  const make = () => ({ combine: createCombiner, template: createUnifier }[project.kind] || createPipeline)({ project, store: o.store, home, settle: settle ?? 1000, emit: tell(project.id), who: () => o.who });
   if (!o) { const store = await openStore(path.join(home, "sync.duckdb"), { memory: memory() }); o = { store, project, home, who: who || "" }; o.pipe = make(); open.set(project.id, o); }
   else if (o.project.updated !== project.updated || JSON.stringify(o.project) !== JSON.stringify(project)) {
-    const kind = (p) => (p.kind === "combine" ? "combine" : "master");
+    const kind = (p) => p.kind || "master";
     if (kind(o.project) !== kind(project)) { o.pipe.stop(); o.project = project; o.pipe = make(); } else { o.project = project; o.pipe.set(project); }
     if (o.armed) arm(o);
   }
@@ -38,6 +39,7 @@ const day = (t) => (t ? new Date(t).toISOString() : null);
 /** Counts the dashboard and the project list show. */
 async function counts(o) {
   if (o.pipe.kind === "combine") { const c = (await o.pipe.summary()).summary; return { master: c ? { Sheets: c.sheets.length, Rows: c.total } : {}, valid: c?.total || 0, invalid: 0, duplicates: c?.duplicates.length || 0, conflicts: 0, review: 0, deletions: 0, files: c?.workbooks || 0, missing: 0, offline: c?.offline.length || 0 }; }
+  if (o.pipe.kind === "template") { const c = (await o.pipe.summary()).summary; return { master: { SD: c?.counts.SD || 0, ASD: c?.counts.ASD || 0 }, valid: c?.clean || 0, invalid: (c?.rows.invalid || 0) + (c?.rows.missing || 0), duplicates: c?.rows.duplicate || 0, conflicts: c?.rows.conflict || 0, review: c?.review || 0, deletions: 0, files: c?.files || 0, missing: 0, offline: 0 }; }
   const s = o.store, one = async (q, p) => (await s.one(q, p))?.n || 0;
   const master = await s.all("select dest, count(*) n from master where status in ('valid','approved') group by dest");
   return { master: Object.fromEntries(master.map((r) => [r.dest, r.n])), valid: await one("select count(*) n from raw where ok"), invalid: await one("select count(*) n from raw where not ok"), duplicates: await one("select count(*) n from duplicates where decision is null"), conflicts: await one("select count(*) n from conflicts where decision is null"), review: await one("select count(*) n from review"), deletions: await one("select count(*) n from deletions where decision is null"), files: await one("select count(*) n from files where status <> 'missing'"), missing: await one("select count(*) n from files where status = 'missing'"), offline: await one("select count(*) n from files where status = 'offline'"), locked: await one("select count(*) n from files where status in ('locked','unreadable')") };
@@ -47,8 +49,10 @@ const status = (o) => ({ status: o.pipe.paused ? "paused" : o.pipe.state.status,
 const cells = (vals, ds) => { const r = revive(vals, ds); return ds.columns.map((c) => shown(r[c.name], c)); };
 const destKey = (o, ref) => o.store.one("select dest, key from master where md5(key) = $1 union all select dest, key from raw where md5(key) = $1 limit 1", [ref]);
 async function recomputeAndPublish(o, fn) { await o.store.write(async (t) => { const keys = await fn(t); if (keys) { await o.pipe.recompute(t, keys); await t.run("insert into jobs select gen_random_uuid()::varchar, 'publish', '', 'pending', $1, null where not exists (select 1 from jobs where kind = 'publish')", [Date.now()]); } }); return o.pipe.look().catch(() => null); }
+const unified = async (a) => { const o = await get(a); if (o.pipe.kind !== "template") throw fail("This is not a template project."); return o; };
 const OPS = {
-  async activate(a) { const o = await get(a); arm(o); o.pipe.look().catch(() => {}); return status(o); },
+  // A template project without live synchronisation runs only when the employee asks.
+  async activate(a) { const o = await get(a); arm(o); if (!(o.pipe.kind === "template" && o.project.schedule?.mode === "manual")) o.pipe.look().catch(() => {}); return status(o); },
   async deactivate({ id }) { await close(id); return true; },
   async close({ id }) { await close(id); return true; },
   async status(a) { const o = await get(a); return { ...status(o), counts: await counts(o) }; },
@@ -56,6 +60,18 @@ const OPS = {
   /** Combine projects: the last combination (sheets, columns, rows, skipped copies) and a dry run of the next one. */
   async combined(a) { const o = await get(a); if (o.pipe.kind !== "combine") throw fail("This project builds a keyed master workbook."); return o.pipe.summary(); },
   async outline(a) { const o = await get(a); if (o.pipe.kind !== "combine") throw fail("This project builds a keyed master workbook."); return o.pipe.preview({ n: 5 }); },
+  /** Template projects: read an uploaded template and keep its look; the screen's summary; decisions; questions for the local AI. */
+  async template(a) { const L = require("./sync/layout.cjs"), t = await L.readTemplate(a.file); return { layout: await L.store(a.home, t), shared: t.shared, sheets: Object.fromEntries(Object.entries(t.sheets).map(([k, s]) => [k, { from: s.name, header: s.header, columns: s.cols.map(({ name, at, width, format }) => ({ name, at, width, format })) }])) }; },
+  async unified(a) { return (await unified(a)).pipe.summary(); },
+  async decideSheet(a) { return (await unified(a)).pipe.decideSheet(a.file, a.sheet, a.kind); },
+  async doubts(a) { return (await unified(a)).pipe.doubts(); },
+  async hint(a) { return (await unified(a)).pipe.hint(a.source, a.column); },
+  /** The Excel files of the input folder, without opening them. */
+  async files(a) {
+    const p = a.project, skip = W.ignorer(p, own(p)), out = { files: [], offline: [], unreadable: 0 };
+    for (const s of p.sources || []) { if (!(await W.reachable(s.path))) { out.offline.push(s.path); continue; } const l = await W.list(s.path, s.recursive !== false, skip, undefined, true); out.files.push(...l.files); out.unreadable += l.errors.length; }
+    return { total: out.files.length, names: out.files.slice(0, 5).map((f) => path.basename(f)), offline: out.offline, unreadable: out.unreadable };
+  },
   async publish(a) { const o = await get(a); const r = await o.pipe.publish({ force: !!a.force }); return r; },
   async pause(a) { const o = await get(a); o.pipe.pause(); o.watcher?.pause(); return status(o); },
   async resume(a) { const o = await get(a); o.pipe.resume(); o.watcher?.resume(); o.pipe.look().catch(() => {}); return status(o); },
@@ -64,9 +80,15 @@ const OPS = {
     const o = await get(a), p = o.project, D = require("./sync/detect.cjs"), M = require("./sync/map.cjs"), R = require("./sync/read.cjs"), skip = W.ignorer(p), files = [];
     for (const s of p.sources || []) { if (!(await W.reachable(s.path))) { files.push({ path: s.path, name: path.basename(s.path), status: "offline", sheets: [] }); continue; } files.push(...(await W.list(s.path, s.recursive !== false, skip)).files.map((f) => ({ path: f }))); }
     const known = new Map((await o.store.all("select path, status, error from files")).map((f) => [f.path, f]));
+    if (a.file) {
+      const selected = files.filter(f => f.path === a.file), base = path.basename(a.file).toLowerCase();
+      const sameName = new Set(files.filter(f => !f.status && path.basename(f.path).toLowerCase() === base).map(f => f.path));
+      selected.forEach(f => { f.decisionAmbiguous = sameName.size > 1; });
+      files.splice(0, files.length, ...selected);
+    }
     await pool(files.filter((f) => !f.status).slice(0, 500), 2, async (f) => {
       const st = fs.statSync(f.path, { throwIfNoEntry: false }); Object.assign(f, { name: path.basename(f.path), size: st?.size || 0, mtime: st?.mtimeMs || 0, status: known.get(f.path)?.status || "new", sheets: [] });
-      try { for (const sh of R.readWorkbook(f.path).sheets) { const c = D.classify(sh, p, f.path), rows = c.data?.rows || [], dests = c.kind === "mixed" ? p.sheets : p.sheets.filter((d) => d.name === (c.kind === "review" ? c.guess : c.kind)); f.sheets.push({ name: sh.name, hidden: !!sh.hidden, decided: !!p.memory?.sheets?.[path.basename(f.path) + "|" + sh.name], kind: c.kind, confidence: c.confidence, reasons: c.reasons, header: c.header?.row >= 0 ? { row: c.header.row + 1, names: c.header.names } : null, rows: rows.length, mapping: c.header?.row >= 0 ? dests.map((d) => ({ dest: d.name, columns: M.suggest(c.header.names, rows.slice(0, 200).map((i) => sh.rows[i]), d.columns, p.memory?.mappings?.[d.name] || {}) })) : [] }); } }
+      try { for (const sh of R.readWorkbook(f.path).sheets) { const c = D.classify(sh, p, f.path), rows = c.data?.rows || [], dests = c.kind === "mixed" ? p.sheets : p.sheets.filter((d) => d.name === (c.kind === "review" ? c.guess : c.kind)); f.sheets.push({ name: sh.name, hidden: !!sh.hidden, decided: !!p.memory?.sheets?.[path.basename(f.path) + "|" + sh.name], kind: c.kind, confidence: c.confidence, reasons: c.reasons, fit: c.fit, evidence: c.evidence, header: c.header?.row >= 0 ? { row: c.header.row + 1, names: c.header.names } : null, rows: rows.length, mapping: c.header?.row >= 0 ? dests.map((d) => ({ dest: d.name, columns: M.suggest(c.header.names, rows.slice(0, 200).map((i) => sh.rows[i]), d.columns, p.memory?.mappings?.[d.name] || {}) })) : [] }); } }
       catch (e) { f.status = e.code === "LOCKED" ? "locked" : "unreadable"; f.error = e.message; }
     });
     return { files };

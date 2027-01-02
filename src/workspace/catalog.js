@@ -21,7 +21,9 @@ export const catalog = [
   ["whatsapp", "WhatsApp Scheduler", "mint", "Send messages to groups at a set time every day, or in bulk from Excel.", AlarmClock],
   ["lectureflow", "LectureFlow", "mint", "Run scheduled Google Meet and Zoom lectures from recorded video, with recording, screenshots and attendance.", MonitorPlay],
   ["legal", "AI Legal Agent", "violet", "Review contracts with an AI that runs only on this computer.", Scale],
-  ["vox", "Vox Studio", "violet", "Type with your voice, turn recordings into text and text into speech.", AudioLines],
+  ["vox_studio", "Vox Studio", "mint", "Your Voice. Infinite Possibilities. Create authorized voices, convert speech and edit audio.", AudioLines],
+  ["vox", "Vox • Dictation & transcription", "violet", "Type with your voice, turn recordings into text and text into speech.", AudioLines],
+  ["sync", "MasterSync AI", "aqua", "Combine and continuously synchronize Excel masters with local AI-assisted column mapping.", Sheet],
   ["data", "DataLens AI Studio", "aqua", "Understand, check, clean, compare and chart any Excel file.", ChartNoAxesCombined],
 ];
 export const adminTools = [
@@ -32,7 +34,7 @@ export const adminTools = [
 ];
 export const appName = (id) => catalog.find((t) => t[0] === id)?.[1] || { admin: "Administration", desktop: "6 Field Lot Lens" }[id] || id;
 // Former names stay searchable.
-export const aliases = { exam: "dmcfs exam tracker submitted screenshot submission student whatsapp group result marks follow up reminder call list not received", lectureflow: "google meet zoom lecture automation studio prerecorded video class training wilp schedule recording screenshot attendance report", data: "excel spreadsheet csv duplicates missing data quality clean pivot dashboard chart compare merge reconcile report power bi query tableau analysis", vox: "voice audio typing dictation transcription transcribe speech recording whisper subtitles captions text to speech narrator noise convert mp3 meeting", legal: "contract review risk compliance lawyer agreement ai llm gemma ollama clause", whatsapp: "whatsapp web automation bulk group message sending contacts excel daily alarm schedule draft", checker: "enrollment lot checker", extraction: "enrollment data extraction", sort: "company wise pdf sorter", "bulk-mail": "bulk mail distribution", certi: "jain university certiscan", ojt: "on the job training", split: "pdf splitter", letter: "experience letter generator wilp", payslip: "all in one payroll stipend payslip generator", sidh: "skill india", compress: "reduce size zip 7z archive", studio: "pdf editor word excel ocr sign merge image", connect: "chat message group announcement task share file voice communication excel sync etl merge consolidate combine master workbook sd asd skill diploma advanced nas folder monitor aadhaar vlookup copy paste", datahub: "nas files search duplicates backup recovery" };
+export const aliases = { sync: "master sync studio excel sync etl merge consolidate combine master workbook sd asd skill diploma advanced folder monitor", exam: "dmcfs exam tracker submitted screenshot submission student whatsapp group result marks follow up reminder call list not received", lectureflow: "google meet zoom lecture automation studio prerecorded video class training wilp schedule recording screenshot attendance report", data: "excel spreadsheet csv duplicates missing data quality clean pivot dashboard chart compare merge reconcile report power bi query tableau analysis", vox: "voice audio typing dictation transcription transcribe speech recording whisper subtitles captions text to speech narrator noise convert mp3 meeting", legal: "contract review risk compliance lawyer agreement ai llm gemma ollama clause", whatsapp: "whatsapp web automation bulk group message sending contacts excel daily alarm schedule draft", checker: "enrollment lot checker", extraction: "enrollment data extraction", sort: "company wise pdf sorter", "bulk-mail": "bulk mail distribution", certi: "jain university certiscan", ojt: "on the job training", split: "pdf splitter", letter: "experience letter generator wilp", payslip: "all in one payroll stipend payslip generator", sidh: "skill india", compress: "reduce size zip 7z archive", studio: "pdf editor word excel ocr sign merge image", connect: "chat message group announcement task share file voice communication excel sync etl merge consolidate combine master workbook sd asd skill diploma advanced nas folder monitor aadhaar vlookup copy paste", datahub: "nas files search duplicates backup recovery" };
 export const quick = {
   studio: [["Merge PDF", { tool: "merge" }, FileStack], ["Searchable PDF", { tool: "ocr" }, FileCheck2]],
   compress: [["Lossless", { mode: "lossless" }], ["Target size", { mode: "target" }]],
@@ -41,5 +43,5 @@ export const quick = {
   lectureflow: [["Live Studio", { tab: "live" }], ["Lecture setups", { tab: "setups" }]],
   data: [["Compare files", { tool: "compare" }], ["Merge files", { tool: "merge" }]],
   vox: [["Transcribe", { tab: "transcribe" }], ["Voice", { tab: "voice" }]],
-  connect: [["Tasks", { tab: "tasks" }], ["Shared files", { tab: "files" }], ["Excel Sync", { tab: "sync" }]],
+  connect: [["Tasks", { tab: "tasks" }], ["Shared files", { tab: "files" }], ["MasterSync AI", { tab: "sync" }]],
 };

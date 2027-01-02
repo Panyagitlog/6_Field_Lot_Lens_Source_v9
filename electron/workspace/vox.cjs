@@ -271,13 +271,38 @@ function createVox({ dir, protect, access, jobs, ui, audit, emit, who, open, out
     if (!outputs.length) throw fail("No file could be processed. See Details.", "MEDIA");
     return { summary: outputs.length + (outputs.length === 1 ? " file" : " files") + " saved" + (notes.length ? ", " + notes.length + " failed" : ""), outputs, items, notes };
   }
+  async function narrate(a, signal, progress) {
+    await prepare();
+    const s = await script(a, 12000);
+    if (!s.plan.parts.length) throw fail("Enter a sentence to narrate.");
+    const chunks = [];
+    let size = 0;
+    const cancel = () => engines.kill("studio");
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      for (const [i, part] of s.plan.parts.entries()) {
+        signal.throwIfAborted();
+        const r = await engines.call("studio", "kokoro", {do:"speak", model:s.m, voice:s.v[0], speed:s.speed, sounds:part.sounds});
+        const audio = pcm16(floats(r.pcm)), pause = Buffer.alloc(2 * Math.round(part.pause * s.pause * r.rate));
+        size += audio.length + pause.length;
+        if (size > 24000 * 2 * 300) throw fail("Split narration into passages under five minutes.");
+        chunks.push(audio, pause);
+        progress({done:i+1,total:s.plan.parts.length,stage:"Narration"});
+      }
+      return Buffer.concat([wavHead(size/2,24000),...chunks]);
+    } finally {signal.removeEventListener("abort", cancel);}
+  }
+  const countSpeakers = pcm => engines.call("studio","speakers",{do:"countSpeakers",model:models.paths("speakers"),pcm});
+  const studio = require("../vox-studio/studio.cjs").createStudio({home,protect,read,write,models,ops,audit,who,ui,access,narrate,countSpeakers});
+  ops["vox_studio.call"] = studio.call;
   return {
+    studio,
     ops: Object.fromEntries(Object.entries(ops).map(([k, f]) => [k, ["vox", f]])), flow, models, engines,
     /** Voice typing works from the start of the application, if the employee turned it on. */
     async listen() { await prepare(); if (voice && set.typing && !flow.on && listenId()) flow.turn(true); },
     recording: () => recordings.size > 0, tray: () => !!flow?.on && set.tray,
     /** The window closed or the employee signed out. */
-    reset() { flow?.turn(false); owner = ""; set = { ...DEFAULTS }; for (const r of recordings.values()) r.wav.close().catch(() => {}); recordings.clear(); ui.keepAwake?.(false, "vox"); engines.stop(); voice?.close(); },
+    reset() { studio.stop(); flow?.turn(false); owner = ""; set = { ...DEFAULTS }; for (const r of recordings.values()) r.wav.close().catch(() => {}); recordings.clear(); ui.keepAwake?.(false, "vox"); engines.stop(); voice?.close(); },
   };
 }
 module.exports = { createVox, MEDIA, SCRIPTS, DEFAULTS, wavHead, pcm16 };

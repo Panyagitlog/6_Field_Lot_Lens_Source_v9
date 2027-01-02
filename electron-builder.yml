@@ -7,6 +7,9 @@ directories:
 asar: true
 # Native libraries, WebAssembly and the scripts that run in their own process are real files on disk.
 asarUnpack:
+  - "electron/vox-studio/*.py"
+  - "electron/vox-studio/*.ps1"
+  - electron/workspace/sync/sync-copy.exe
   - "**/*.node"
   - "node_modules/{sharp,@img,@napi-rs}/**/*"
   - "node_modules/{tesseract.js,tesseract.js-core,bmp-js,idb-keyval,is-electron,is-url,node-fetch,whatwg-url,tr46,webidl-conversions,regenerator-runtime,wasm-feature-detect,zlibjs}/**/*"

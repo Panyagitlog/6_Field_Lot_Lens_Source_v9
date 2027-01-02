@@ -36,6 +36,7 @@ export default function SetupForm({ id, copy, close }) {
   const len = c ? (() => { const [a, b] = [c.schedule.startTime, c.schedule.endTime].map((t) => { const [h, m] = (t || "0:0").split(":").map(Number); return h * 60 + m; }); return Math.max(0, b - a) * 60; })() : 0;
   if (!f) return <div className="lf-form"><p>Loading…</p></div>;
 
+  const provider = c.meet.provider || (/^https:\/\/(?:[\w-]+\.)*zoom\.(us|com)\//i.test(c.meet.url) ? "zoom" : c.meet.url ? "meet" : "");
   const field = (label, path, o = {}) => (
     <label className={"w-field" + (o.wide ? " wide" : "")}><span>{label}{o.req && <em className="lf-req"> *</em>}{o.hint && <small> {o.hint}</small>}</span>
       {o.options ? <select value={get(f.config, path) ?? ""} onChange={(e) => put(path, o.number ? Number(e.target.value) : e.target.value)}>{o.options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
@@ -86,15 +87,22 @@ export default function SetupForm({ id, copy, close }) {
 
       {section("B", "Meeting (Google Meet or Zoom)", <>
         <div className="w-params">
-          {field("Meeting link", "meet.url", { wide: true, req: true, placeholder: "https://meet.google.com/abc-defg-hij", hint: "Google Meet, or a Zoom link such as https://zoom.us/j/123456789?pwd=… (runs in the Zoom web client)." })}
-          {/zoom\.(us|com)\//i.test(c.meet.url || "") && <>{field("Name shown in Zoom", "meet.name", { placeholder: "LectureFlow" })}{field("Zoom passcode", "meet.passcode", { hint: "only if the link has no pwd=" })}</>}
+          <label className="w-field"><span>Meeting platform</span>
+            <select value={provider} onChange={(e) => put("meet.provider", e.target.value)}>
+              <option value="" disabled>Choose a platform</option>
+              <option value="zoom">Zoom</option>
+              <option value="meet">Google Meet</option>
+            </select>
+          </label>
+          {field(provider === "zoom" ? "Zoom meeting link" : provider ? "Google Meet link" : "Meeting link", "meet.url", { max: 2048, wide: true, req: true, placeholder: provider === "zoom" ? "https://zoom.us/j/123456789?pwd=?" : provider ? "https://meet.google.com/abc-defg-hij" : "Paste a Zoom or Google Meet link", hint: provider === "zoom" ? "You can reuse your recurring Zoom link." : "" })}
+          {provider === "zoom" && <>{field("Name shown in Zoom", "meet.name", { placeholder: "LectureFlow" })}{!/[?&]pwd=[^&#]+/i.test(c.meet.url) && field("Zoom passcode", "meet.passcode", { hint: "optional meeting passcode, not your account password" })}</>}
           {field("Join as", "meet.role", { hint: "a host can present, admit and end", options: [["host", "Host or co-host"], ["participant", "Participant"]] })}
           {field("Admission of participants", "meet.admit", { hint: "automatic needs host rights", options: [["manual", "Host admits people"], ["auto", "Admit automatically"]] })}
           {field("At the end", "meet.end", { options: [["leave", "Leave the meeting"], ["end-all", "End for everyone"]] })}
         </div>
         <div className="w-checks">{check("Microphone on", "meet.mic", "Off by default: the lecture sound reaches participants through presenting.")}{check("Camera on", "meet.camera", "Off by default.")}</div>
         <div className="w-checks">{check("Mute all participants after joining", "meet.muteAll", "Needs host or co-host rights.")}{check("Turn off participants' cameras after joining", "meet.camerasOff", "Needs host or co-host rights; Zoom: participants may not start video.")}</div>
-        <p className="lf-note"><Info size={14} />The meeting opens inside LectureFlow with the Google account signed in once in <b>Live Studio → Open meeting browser</b>. LectureFlow never types passwords and never bypasses waiting rooms or host decisions.</p>
+        <p className="lf-note"><Info size={14} />{provider === "zoom" ? "The test opens the original invitation in your LectureFlow Zoom session. Use Join from your browser if prompted." : "Sign in to Google once in Live Studio ? Open meeting browser."} LectureFlow never types passwords and never bypasses waiting rooms or host decisions.</p>
         <div className="w-row"><button className="ctl" disabled={!c.meet.url} onClick={() => act("open", () => ws("lectureflow.browser", { url: c.meet.url, show: true }))}><RefreshCw />Test meeting connection</button><small className="lf-muted">Opens the meeting in Live Studio without joining.</small></div>
       </>)}
 

@@ -6,7 +6,12 @@ const { start } = require("./child.cjs");
 const fail = (message, code = "AI") => Object.assign(Error(message), { code });
 const REL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/";
 const whisper = (n) => ({ encoder: n + "-encoder.int8.onnx", decoder: n + "-decoder.int8.onnx", tokens: n + "-tokens.txt" });
+const OPENVOICE = "https://huggingface.co/Hinotsuba/OpenVoice-ONNX-v2/resolve/74104c72661cc678d7ef1b743f05321d1756a5b4/";
 const MODELS = {
+  openvoice: { kind:"conversion", name:"OpenVoice V2", for:"Authorized speaker encoding and tone conversion on CPU", languages:"Language independent", license:"MIT", by:"MyShell.ai / Hinotsuba", memory:1, files:{encoder:"tone_extract.onnx", converter:"tone_color.onnx"}, parts:[
+    {url:OPENVOICE+"tone_extract.onnx",size:3364792,sha256:"e91c2cb696e199d2519ed8b62ca6e3c8e42cb99ca13955dd6e188051486e681c"},
+    {url:OPENVOICE+"tone_color.onnx",size:157196170,sha256:"896195b84b0cb87a828bb8cab06577e9c024356bc9727b1a8f4174154bc0affa"}
+  ]},
   turbo: { kind: "listen", name: "Whisper large-v3-turbo", for: "Speech to text, best quality. Use it for Hindi, Marathi and mixed speech.", languages: "English, Hindi, Marathi and others", license: "MIT", by: "OpenAI", memory: 1.8, files: whisper("turbo"),
     parts: [{ url: "asr-models/sherpa-onnx-whisper-turbo.tar.bz2", size: 563790207, sha256: "b11acbbcd660b44a8e0df33724feb5aaa709cf65668f2823d59f656312544f22" }] },
   base: { kind: "listen", name: "Whisper base", for: "Speech to text for older computers. Fast, for clear English.", languages: "English", license: "MIT", by: "OpenAI", memory: 0.6, files: whisper("base"),
@@ -18,8 +23,8 @@ const MODELS = {
   denoise: { kind: "denoise", name: "DPDFNet 2, 48 kHz", for: "Removes background noise from speech.", languages: "Not tied to a language", license: "Apache 2.0", by: "Ceva", memory: 0.3, files: { model: "dpdfnet2_48khz_hr.onnx" },
     parts: [{ url: "speech-enhancement-models/dpdfnet2_48khz_hr.onnx", size: 10596848, sha256: "0b399f8a58dc4d70d8cd97541f5c39869406145193b957d00a03b66070944928" }] },
 };
-/** The only addresses a voice model may come from: the releases of sherpa-onnx and the storage that GitHub forwards to. */
-const allowed = (address) => { try { const u = new URL(address); return u.protocol === "https:" && !u.port && !u.username && ((u.hostname === "github.com" && u.pathname.startsWith("/k2-fsa/sherpa-onnx/releases/download/")) || /^(release-assets|objects)\.githubusercontent\.com$/.test(u.hostname)); } catch { return false; } };
+/** Pinned OpenVoice files, sherpa-onnx releases and their download CDNs. */
+const allowed = (address) => { try { const u = new URL(address); return u.protocol === "https:" && !u.port && !u.username && (address.startsWith(OPENVOICE) || u.hostname === "cas-bridge.xethub.hf.co" || u.hostname === "us.aws.cdn.hf.co" || (u.hostname === "github.com" && u.pathname.startsWith("/k2-fsa/sherpa-onnx/releases/download/")) || /^(release-assets|objects)\.githubusercontent\.com$/.test(u.hostname)); } catch { return false; } };
 /** Takes only the named files out of an archive. Folders, links and other names in the archive are ignored. */
 async function unpack(archive, dir, names, signal, step) {
   const tar = require("tar-stream").extract(), want = new Set(names);
@@ -59,7 +64,7 @@ function createModels({ folder, fetch: get, base = REL, models = MODELS, extract
       await fsp.mkdir(dir(id), { recursive: true });
       for (const p of m.parts) {
         const part = partFile(id, p);
-        await fetchFile({ part, size: p.size, sha256: p.sha256, spare: p.size * 2 + 2e8, get, signal, progress, fail, request: () => ({ url: base + p.url }), pause: m.pause });
+        await fetchFile({ part, size: p.size, sha256: p.sha256, spare: p.size * 2 + 2e8, get, signal, progress, fail, request: () => ({ url: p.url.startsWith(OPENVOICE) ? p.url : base + p.url }), pause: m.pause });
         progress({ stage: "Unpacking", done: undefined, total: undefined });
         try {
           if (/\.tar\.bz2$/.test(p.url)) await (extract || apart)(part, dir(id), Object.values(m.files).filter((f) => !m.parts.some((x) => x.url.endsWith("/" + f))), signal, (n) => progress({ stage: "Unpacking, MB", done: Math.round(n / 1e6), total: Math.round(p.size / 1e6) }));

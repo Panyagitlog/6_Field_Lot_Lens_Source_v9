@@ -134,3 +134,22 @@ test("two-pass software encode and one-pass hardware encode arguments", () => {
   assert.equal(one.length, 1);
   assert.ok(one[0].includes("-maxrate"));
 });
+
+test("Zoom preserves recurring invitations and separates invalid links from sign-in", () => {
+  const { zoomWeb, _page } = require("../../electron/workspace/lf-meet.cjs");
+  const invitation = "https://us05web.zoom.us/j/81234567890?pwd=a%2Bb%3D&omn=123";
+  assert.equal(zoomWeb(invitation), invitation);
+  assert.equal(zoomWeb("https://zoom.us.example.org/j/81234567890"), "");
+  const read = (pathname, text, button = "Join") => require("node:vm").runInNewContext(
+    "(" + _page.zoomState + ")(kit)", {
+      location: { pathname },
+      kit: { body: () => text, find: re => re.test(button) ? button : null, txt: x => x, inputs: () => [] },
+    });
+  assert.equal(read("/j/81234567890", "", "Join from your browser").state, "prejoin");
+  assert.equal(read("/j/81234567890", "").state, "loading");
+  assert.equal(read("/signin", "").state, "signin");
+  const rejected = read("/wc/81234567890/join", "This meeting link is invalid (3,001)");
+  assert.equal(rejected.state, "invalid");
+  assert.equal(rejected.detail, "3001");
+  assert.equal(read("/wc/81234567890/join", "Wrong passcode").detail, "passcode");
+});

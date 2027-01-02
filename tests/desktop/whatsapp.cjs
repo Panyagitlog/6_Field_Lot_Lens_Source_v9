@@ -22,9 +22,23 @@ module.exports = async (h, part) => {
     const names = ["Same Name", "Only Admins", "Draft Group", "Asha Test", "No Such Group", "Company Group 4", "Wrong Turn", "Slow Group", "Lost Group"]; await wa("window.log.length=0");
     const r = await js(`(async()=>{const c=(o,a)=>window.workspace.call("whatsapp."+o,a);const s=await c("save",{name:"Traps",text:"Good morning",groups:${JSON.stringify(names)}});return c("send",{id:s.data})})()`); assert.ok(r.ok, r.error); const g = Object.fromEntries((await idle()).groups.map((x) => [x.name, x]));
     for (const n of ["Same Name", "Only Admins", "Draft Group", "Asha Test", "No Such Group", "Company Group 4", "Wrong Turn"]) assert.equal(g[n].state, "failed", n + ": " + JSON.stringify(g[n]));
-    assert.match(g["Same Name"].note, /More than one/); assert.match(g["Only Admins"].note, /admins/); assert.match(g["Draft Group"].note, /unsent/); assert.match(g["Asha Test"].note, /person/); assert.match(g["No Such Group"].note, /exactly/); console.log(JSON.stringify(g)); assert.deepEqual((await wa("window.log")).map((x) => x[0]).filter((n) => !["Slow Group", "Lost Group"].includes(n)), []);
+    assert.match(g["Same Name"].note, /More than one/); assert.match(g["Only Admins"].note, /admins/); assert.match(g["Draft Group"].note, /unsent/); assert.match(g["Asha Test"].note, /person/); assert.match(g["No Such Group"].note, /matching/); assert.match(g["No Such Group"].note, /refresh groups/i); console.log(JSON.stringify(g)); assert.deepEqual((await wa("window.log")).map((x) => x[0]).filter((n) => !["Slow Group", "Lost Group"].includes(n)), []);
     // Slow Group is not the last of the run: it goes on once WhatsApp holds the message, before the tick. The last one waits.
     assert.equal(g["Slow Group"].state, "sent"); assert.match(g["Slow Group"].note, /Handed to WhatsApp/); assert.equal(g["Lost Group"].state, "unsure"); await press("History", ".w-tabs"); await has("Please check"); await shot("84-wa-history");
+  });
+  await check("WhatsApp: find a group when the saved name differs only by letter case", async () => {
+    await wa("window.log.length=0");
+    const r = await js(`(async()=>{const c=(o,a)=>window.workspace.call("whatsapp."+o,a);const s=await c("save",{name:"Case check",text:"Good morning",groups:["zx"]});return c("send",{id:s.data})})()`);
+    assert.ok(r.ok, r.error); const run = await idle(); assert.equal(run.groups[0].state, "sent"); assert.deepEqual((await wa("window.log")).map((x) => x[0]), ["Zx"]);
+  });
+  await check("WhatsApp: send to 40 groups in sequence", async () => {
+    const groups = Array.from({ length: 40 }, (_, i) => "Company Group " + String(i + 1).padStart(2, "0"));
+    await wa("window.log.length=0");
+    const r = await js(`(async()=>{const c=(o,a)=>window.workspace.call("whatsapp."+o,a);const s=await c("save",{name:"Forty-group test",text:"Synthetic test only",groups:${JSON.stringify(groups)}});return c("send",{id:s.data})})()`);
+    assert.ok(r.ok, r.error); const run = await idle();
+    assert.equal(run.groups.length, 40);
+    assert.ok(run.groups.every((g) => g.state === "sent"), JSON.stringify(run.groups.filter((g) => g.state !== "sent")));
+    assert.deepEqual((await wa("window.log")).map((x) => x[0]), groups);
   });
   return;
   }

@@ -126,8 +126,8 @@ export function Corrections({ id, data, fields, issues, close, save }) {
           {compare ? (
             <div className="st-changes">
               <p>
-                Check the proposed values. Saving recalculates the totals and
-                checks for duplicates.
+                Check the proposed values and enter totals manually. Saving
+                checks for duplicates without recalculating totals.
               </p>
               {error && (
                 <p className="pay-error" role="alert">

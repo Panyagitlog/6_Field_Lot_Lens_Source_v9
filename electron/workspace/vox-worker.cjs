@@ -74,6 +74,14 @@ const sessions = new Map();
 const actions = {
   listen: (m) => { sessions.set(m.id, new Listen(m)); return true; },
   denoise: (m) => { sessions.set(m.id, new Denoise(m)); return true; },
+  countSpeakers: ({model,pcm}) => {
+    const d = new S.OfflineSpeakerDiarization({
+      segmentation:{pyannote:{model:model.segment},numThreads:threads},
+      embedding:{model:model.voice,numThreads:threads},
+      clustering:{numClusters:-1,threshold:0.6},minDurationOn:0.2,minDurationOff:0.5,
+    });
+    return new Set(d.process(floats(pcm)).map(t=>t.speaker)).size;
+  },
   warm: (m) => { m.speak ? speaker(m.speak) : listener(m.model, m.language || ""); return true; },
   pcm: (m) => { sessions.get(m.id)?.add(floats(m.pcm)); return true; },
   end: (m) => { const s = sessions.get(m.id); sessions.delete(m.id); return s ? s.end() : {}; },

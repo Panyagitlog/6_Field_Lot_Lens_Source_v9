@@ -40,6 +40,15 @@ const form = (over = {}) => ({
   ...over,
 });
 
+test("meeting platform must match the invitation link", async () => {
+  const setup = form();
+  for (const [provider, url] of [["zoom", "https://us02web.zoom.us/j/12345678901?pwd=abc"], ["meet", "https://meet.google.com/abc-defg-hij"]]) {
+    setup.config.meet = { ...setup.config.meet, url, provider };
+    assert.deepEqual(await op("lectureflow.check", { setup }), []);
+    setup.config.meet.provider = provider === "zoom" ? "meet" : "zoom";
+    assert.match((await op("lectureflow.check", { setup })).join(" "), /change the platform/);
+  }
+});
 test("invalid setups are refused with every reason", async () => {
   await assert.rejects(async () => op("lectureflow.save", { setup: { name: "", config: { meet: { url: "https://zoom.us/j/1" } }, media: [] } }), (e) => /setup name/.test(e.message) && /Google Meet link/.test(e.message) && /output folder/.test(e.message) && /video/.test(e.message));
 });

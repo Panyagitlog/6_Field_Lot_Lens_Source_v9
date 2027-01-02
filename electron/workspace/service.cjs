@@ -24,7 +24,7 @@ const { sheetHtml, SHEETS } = require("./sheet-html.cjs");
 const E = () => require("./engines.cjs"); // Loaded when first needed.
 const C = require("./classify.cjs");
 const { TYPES } = require("./hub-index.cjs");
-const APPS = ["checker", "extraction", "sort", "bulk-mail", "certi", "ojt", "split", "sidh", "letter", "payslip", "compress", "studio", "datahub", "connect", "whatsapp", "lectureflow", "exam", "legal", "vox", "data", "sync", "admin", "desktop"];
+const APPS = ["checker", "extraction", "sort", "bulk-mail", "certi", "ojt", "split", "sidh", "letter", "payslip", "compress", "studio", "datahub", "connect", "whatsapp", "lectureflow", "exam", "legal", "vox", "vox_studio", "data", "sync", "admin", "desktop"];
 // Opening uses the Windows default program. Programs, scripts and macro-enabled files are never launched from here.
 const OPENABLE = new Set(["pdf", "docx", "doc", "rtf", "odt", "xlsx", "xls", "ods", "csv", "txt", "pptx", "ppt", "odp", "jpg", "jpeg", "png", "webp", "tif", "tiff", "bmp", "gif", "avif", "mp4", "mov", "mp3", "wav", "json", "md"]);
 const fail = (message, code) => Object.assign(Error(message), { code });
@@ -221,7 +221,7 @@ function createService({ dir, ui, identity, emit = () => {}, handoff = {}, prote
   const data = createData({ dir, protect, access, jobs, ui, audit, emit, who: () => who, output: () => outputDir(), ai: legal.ai });
 
   // Master Sync Studio. New projects are placed in the shared DataHub workspace while it answers.
-  const sync = createSync({ dir, protect, access, jobs, ui, audit, emit, who: () => who, output: () => outputDir(), workspace: () => config.workspace });
+  const sync = createSync({ dir, protect, access, jobs, ui, audit, emit, who: () => who, output: () => outputDir(), workspace: () => config.workspace, ai: legal.ai });
 
   // name: [permission or "" for any signed-in employee, handler]. "@admin" needs SUPER_ADMIN.
   const ops = {
@@ -600,7 +600,7 @@ function createService({ dir, ui, identity, emit = () => {}, handoff = {}, prote
         throw e;
       }
     },
-    busy: () => jobs.busy() || whatsapp.busy() || vox.recording(),
+    busy: () => jobs.busy() || whatsapp.busy() || vox.studio.busy() || vox.recording(),
     /** The voice typing bar may use the microphone. */
     mic: (wc) => !!ui.voice?.mic(wc),
     voice: () => vox.tray(),

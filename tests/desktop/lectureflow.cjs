@@ -15,7 +15,7 @@ module.exports = async (h) => {
   if (!fs.existsSync(video)) fs.writeFileSync(video, "placeholder");
 
   await check("LectureFlow: opens on the Overview with figures from stored records", async () => {
-    await app_("lectureflow"); await has("Google Meet Automation Studio"); await has("Lecture setups"); await has("Nothing scheduled");
+    await app_("lectureflow"); await has("Google Meet & Zoom Automation Studio"); await has("Lecture Setups"); await has("Nothing scheduled");
     const s = await state(); assert.equal(s.overview.setups, 0); assert.equal(s.live, null); await shot("90-lf-overview");
   });
   await check("LectureFlow: all twelve sections render", async () => {

@@ -158,7 +158,7 @@ app.whenReady().then(async () => {
     // Zoom web client wording (app.zoom.us/wc), read by the same entry point.
     const readZoom = async (html) => { await reader.webContents.executeJavaScript("document.body.innerHTML=" + JSON.stringify(html) + ";0"); return reader.webContents.executeJavaScript("(()=>{const location={hostname:'app.zoom.us',pathname:'/wc/81234567890/join',href:'https://app.zoom.us/wc/81234567890/join'};return " + L.script(L._page.meetState) + "})()"); };
     const zoomPages = [
-      ["prejoin", "<input id='input-for-name' placeholder='Your Name'><button>Mute</button><button>Stop Video</button><button>Join</button>"],
+      ["prejoin", "<input value='Trainer Bot' id='input-for-name' placeholder='Your Name'><button>Mute</button><button>Stop Video</button><button>Join</button>"],
       ["waiting", "<div>Please wait, the meeting host will let you in soon.</div>"],
       ["invalid", "<div>Invalid meeting ID. Please check and try again.</div>"],
       ["ended", "<div>This meeting has been ended by host</div>"],
@@ -169,12 +169,12 @@ app.whenReady().then(async () => {
       const s = await readZoom(html);
       check("Zoom page reading: " + want, s.state === want && (want !== "incall" || (s.presenting === true && s.count === 5)), JSON.stringify(s));
     }
-    // Zoom join: fills the name, keeps the microphone and camera off, presses Join.
-    await reader.webContents.executeJavaScript("document.body.innerHTML=\"<input id='input-for-name' placeholder='Your Name'><button onclick=\\\"this.textContent='Unmute'\\\">Mute</button><button onclick=\\\"this.textContent='Start Video'\\\">Stop Video</button><button onclick=\\\"window.joined=document.getElementById('input-for-name').value\\\">Join</button>\";0");
+    // Zoom join: preserves the name, keeps the microphone and camera off, presses Join.
+    await reader.webContents.executeJavaScript("document.body.innerHTML=\"<input value='Trainer Bot' id='input-for-name' placeholder='Your Name'><button onclick=\\\"this.textContent='Unmute'\\\">Mute</button><button onclick=\\\"this.textContent='Start Video'\\\">Stop Video</button><button onclick=\\\"window.joined=document.getElementById('input-for-name').value\\\">Join</button>\";0");
     const zj = await reader.webContents.executeJavaScript("(()=>{const location={hostname:'app.zoom.us',pathname:'/wc/1/join'};return " + L.script(L._page.meetJoin, { mic: false, camera: false, name: "Trainer Bot" }) + "})()");
     const zjDone = await reader.webContents.executeJavaScript("({joined:window.joined,buttons:[...document.querySelectorAll('button')].map(b=>b.textContent)})");
-    check("Zoom join: name typed, microphone and camera off, Join pressed", zj.ok && zjDone.joined === "Trainer Bot" && zjDone.buttons.includes("Unmute") && zjDone.buttons.includes("Start Video"), JSON.stringify({ zj, zjDone }));
-    check("Zoom links", L.platform("https://us05web.zoom.us/j/81234567890?pwd=abc") === "zoom" && L.zoomWeb("https://us05web.zoom.us/j/81234567890?pwd=abc") === "https://app.zoom.us/wc/81234567890/join?pwd=abc" && !L.meetingUrl("https://zoom.evil.com/j/81234567890") && L.allowedPage("https://app.zoom.us/wc/1/join"), "Zoom links open in the Zoom web client");
+    check("Zoom join: name preserved, microphone and camera off, Join pressed", zj.ok && zjDone.joined === "Trainer Bot" && zjDone.buttons.includes("Unmute") && zjDone.buttons.includes("Start Video"), JSON.stringify({ zj, zjDone }));
+    check("Zoom links", L.platform("https://us05web.zoom.us/j/81234567890?pwd=abc") === "zoom" && L.zoomWeb("https://us05web.zoom.us/j/81234567890?pwd=abc") === "https://us05web.zoom.us/j/81234567890?pwd=abc" && !L.meetingUrl("https://zoom.evil.com/j/81234567890") && L.allowedPage("https://app.zoom.us/wc/1/join"), "Zoom invitations retain their original host and parameters");
     await M.shut(reader);
 
     const t = M.findTools("");

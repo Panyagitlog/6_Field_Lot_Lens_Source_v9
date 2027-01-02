@@ -1,0 +1,22 @@
+"use strict";
+// Template projects with a stand-in for the local AI, through the service and the real sync process: a doubtful column is
+// settled only when the AI agrees with the name matcher; any other answer stays a suggestion; the AI never sees values.
+const { test, after } = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), os = require("node:os"), X = require("xlsx");
+const asked = []; let answer = () => ({}), broken = false; const Local = require("../../electron/workspace/legal-local.cjs"), real = Local.createLocal;
+Local.createLocal = (o) => ({ ...real(o), installed: () => true, warm() {}, stop() {}, ask: async (r) => { asked.push(r); if (broken) throw Object.assign(Error("The AI stopped."), { code: "AI" }); return answer(JSON.parse(r.user), r); } });
+const { createService } = require("../../electron/workspace/service.cjs"), open = []; after(() => { open.forEach((s) => s.reset()); Local.createLocal = real; });
+const temp = (n) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lotlens-" + n + "-"))), until = async (f, what) => { for (let i = 0; i < 300; i++) { const v = await f(); if (v) return v; await new Promise((r) => setTimeout(r, 80)); } throw Error("timed out: " + what); };
+const book = (f, tabs) => { const w = X.utils.book_new(); for (const [n, r] of Object.entries(tabs)) X.utils.book_append_sheet(w, X.utils.aoa_to_sheet(r), n); X.writeFile(w, f); };
+test("the AI confirms, suggests, or stays silent; the employee's data is never sent", { timeout: 90000 }, async () => {
+  const nas = temp("nas"), ws = path.join(nas, "W", "DMCFS DataHub"), dir = temp("ud"), input = temp("in"), out = temp("out"), tpl = path.join(temp("tpl"), "T.xlsx"); fs.mkdirSync(ws, { recursive: true }); fs.writeFileSync(path.join(dir, "config.bin"), JSON.stringify({ nasRoot: nas, workspace: ws }));
+  const picks = [[tpl], [input], [out]], s = createService({ dir, identity: async () => ({ id: "E1", role: "HO", name: "T", device: "PC" }), emit() {}, ui: { pick: async () => picks.shift() || [], confirm: async () => true, reveal() {}, open: async () => "", syncSettle: 30 } }); open.push(s); const c = (op, a) => s.call(op, a);
+  book(tpl, { T: [["Enrollment Number", "Student Name", "Qx Remark Alpha", "Zone Label"]] }); book(path.join(input, "a.xlsx"), { SD: [["Enrolment No", "Name", "Territory", "Unused Thing"], ["D1", "Secret Person", "West", "x"]] });
+  const { project: p } = await c("sync.project.create", { name: "A", template: "template" }); for (const k of ["template", "input", "destination"]) await c("sync.pick", { kind: k }); const t = (await c("sync.template.load", { id: p.id, file: tpl })).project;
+  answer = (u) => ({ columns: u.columns.map((x) => ({ id: x.id, type: "number" })) }); const r = await c("sync.ai.rules", { id: p.id }); assert.equal(r.types["Zone Label"], "number"); assert.ok(!("Student Name" in r.types));
+  broken = true; await assert.rejects(c("sync.ai.rules", { id: p.id }), /AI stopped/); broken = false; await c("sync.ai.rules", { id: p.id }); // A failure does not block the next question.
+  answer = (u) => { const src = Object.values(u).flat().find((x) => JSON.stringify(x).includes("Territory")), dst = Object.values(u).flat().find((x) => JSON.stringify(x).includes("Zone Label")); return { matches: src && dst ? [{ source: src.id, destination: dst.id }] : [] }; };
+  await c("sync.project.save", { project: { ...t, active: true, sources: [{ path: input, recursive: true }], destination: path.join(out, "Combined_Master.xlsx"), schedule: { mode: "manual" } } }); await c("sync.run", { id: p.id }); await until(async () => (await c("sync.unified", { id: p.id })).summary?.total === 1, "first run");
+  asked.length = 0; const m = await c("sync.ai.match", { id: p.id }); assert.deepEqual([m.installed, m.matched, m.hints], [true, 0, 1], JSON.stringify(m)); const q = (await c("sync.unified", { id: p.id })).review.find((x) => x.source === "Territory"); assert.equal(q.suggest, "Zone Label"); assert.equal(q.ai, true); assert.deepEqual((await c("sync.project.get", { id: p.id })).project.memory.mappings, {}, "a suggestion changes nothing by itself");
+  assert.ok(asked.length && !JSON.stringify(asked).includes("Secret Person") && !JSON.stringify(asked).includes("West"), "headings only");
+  await c("sync.unify.decide", { id: p.id, what: "column", source: "Territory", column: "Zone Label" }); await until(async () => !(await c("sync.unified", { id: p.id })).review.length, "the decision is used");
+});

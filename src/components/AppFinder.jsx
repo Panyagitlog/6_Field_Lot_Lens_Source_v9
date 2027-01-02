@@ -1,12 +1,12 @@
 import { AppIcon } from "../workspace/art.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, CornerDownLeft, ArrowDown, ArrowUp, FileText, FolderSearch, House, Layers3, Loader2, Moon, ScrollText, Search, Settings2, Star, Sun, Workflow } from "lucide-react";
-import { adminTools, aliases, catalog } from "../workspace/catalog.js";
+import { adminTools, aliases } from "../workspace/catalog.js";
 import { Kind } from "../workspace/parts.jsx";
 import { base, folder, useWorkspace, ws } from "../workspace/ws.js";
 
 /** One search for applications, tools, settings, recent files and indexed documents. Only permitted items are listed. */
-export default function AppFinder({ open, close, stars, recent, actions, light, admin, files, openFile }) {
+export default function AppFinder({ catalog, permits, open, close, stars, recent, actions, light, admin, files, openFile }) {
   const [w] = useWorkspace(),
     [q, setQuery] = useState(""),
     [current, setCurrent] = useState(0),
@@ -16,7 +16,8 @@ export default function AppFinder({ open, close, stars, recent, actions, light, 
     input = useRef(null),
     choice = useRef(null),
     modal = useRef(null),
-    can = w.boot?.permissions || {};
+    can = { ...w.boot?.permissions, hubRead: permits("datahub") && w.boot?.permissions.hubRead,
+      sync: permits("sync") && w.boot?.permissions.sync, studio: permits("studio") && w.boot?.permissions.studio };
   const words = q.toLowerCase().trim().split(/\s+/).filter(Boolean),
     hit = (...t) => words.every((x) => t.join(" ").toLowerCase().includes(x));
   useEffect(() => {
@@ -33,17 +34,17 @@ export default function AppFinder({ open, close, stars, recent, actions, light, 
   const list = useMemo(() => {
     const rank = (id, name) => (name.toLowerCase().startsWith(q.toLowerCase()) ? 0 : 100) + (stars.includes(id) ? 0 : 10) + (recent.includes(id) ? recent.indexOf(id) : 9);
     const run = (id) => () => { close(); actions[id](); };
-    const allowed = (id) => !w.boot || { compress: can.compress, studio: can.studio, datahub: can.hubRead, connect: can.connect, whatsapp: can.whatsapp, legal: can.legal, vox: can.vox, data: can.data }[id] !== false;
+    const allowed = (id) => !w.boot || { compress: can.compress, studio: can.studio, datahub: can.hubRead, connect: can.connect, whatsapp: can.whatsapp, legal: can.legal, vox: can.vox, vox_studio: can.vox, data: can.data, sync: can.sync }[id] !== false;
     const apps = catalog.filter(([id, name, , desc]) => allowed(id) && hit(name, desc, aliases[id])).sort((a, b) => rank(a[0], a[1]) - rank(b[0], b[1])).map(([id, name, , desc]) => ({ id, name, note: desc, Icon: () => <AppIcon id={id} size={30} />, star: stars.includes(id), section: "Applications", run: () => open(id) }));
-    const tools = !words.length || !can.studio ? [] : [...w.boot.tools.filter((t) => hit(t.title, t.desc, "document studio")).slice(0, 8).map((t) => ({ id: "tool-" + t.id, name: t.title, note: "Document Studio", Icon: Layers3, section: "Tools", run: () => open(t.app || "studio", { tool: t.id }) })), ...(hit("workflow studio batch steps") ? [{ id: "tool-workflow", name: "Workflow Studio", note: "Document Studio", Icon: Workflow, section: "Tools", run: () => open("studio", { tool: "workflow" }) }] : [])];
-    const mine = files.get().filter((f) => hit(f.path)).slice(0, words.length ? 6 : 4).map((f, i) => ({ id: "recent-" + i, name: base(f.path), note: folder(f.path), Icon: () => <Kind ext={f.path.split(".").pop().toLowerCase()} />, section: "Recent files", run: () => { close(); openFile(f.path); } }));
-    const found = docs.map((d, i) => ({ id: "doc-" + i, name: d.name, note: [d.student, d.ids.map((x) => x.value).join(", ")].filter(Boolean).join(" · ") || d.dir, Icon: () => <Kind ext={d.ext} />, section: "NAS documents", run: () => { close(); openFile(d.path); } }));
+    const tools = !words.length || !can.studio ? [] : [...w.boot.tools.filter((t) => permits(t.app || "studio") && hit(t.title, t.desc, "document studio")).slice(0, 8).map((t) => ({ id: "tool-" + t.id, name: t.title, note: "Document Studio", Icon: Layers3, section: "Tools", run: () => open(t.app || "studio", { tool: t.id }) })), ...(hit("workflow studio batch steps") ? [{ id: "tool-workflow", name: "Workflow Studio", note: "Document Studio", Icon: Workflow, section: "Tools", run: () => open("studio", { tool: "workflow" }) }] : [])];
+    const mine = !can.hubRead ? [] : files.get().filter((f) => hit(f.path)).slice(0, words.length ? 6 : 4).map((f, i) => ({ id: "recent-" + i, name: base(f.path), note: folder(f.path), Icon: () => <Kind ext={f.path.split(".").pop().toLowerCase()} />, section: "Recent files", run: () => { close(); openFile(f.path); } }));
+    const found = !can.hubRead ? [] : docs.map((d, i) => ({ id: "doc-" + i, name: d.name, note: [d.student, d.ids.map((x) => x.value).join(", ")].filter(Boolean).join(" · ") || d.dir, Icon: () => <Kind ext={d.ext} />, section: "NAS documents", run: () => { close(); openFile(d.path); } }));
     const more = words.length && can.hubRead ? [{ id: "doc-all", name: "Search DataHub for “" + q.trim() + "”", note: "All results", Icon: FolderSearch, section: "NAS documents", run: () => open("datahub", { tab: "search", q: q.trim() }) }] : [];
-    const projects = !words.length ? [] : syncs.filter((p) => hit(p.name, "master sync project")).slice(0, 6).map((p) => ({ id: "sync-" + p.id, name: p.name, note: "Excel Sync project in DataHub Connect", Icon: () => <AppIcon id="sync" size={30} />, section: "Sync projects", run: () => open("connect", { tab: "sync", project: p.id }) }));
+    const projects = !words.length || !can.sync ? [] : syncs.filter((p) => hit(p.name, "master sync project")).slice(0, 6).map((p) => ({ id: "sync-" + p.id, name: p.name, note: "MasterSync AI project", Icon: () => <AppIcon id="sync" size={30} />, section: "Sync projects", run: () => open("sync", { project: p.id }) }));
     const commands = [["home", "Home", "Go to", House], ["activity", "Activity", "Jobs and history", Activity], ["settings", "Settings and updates", "Theme, density, shortcuts", Settings2], ["theme", light ? "Switch to dark theme" : "Switch to light theme", "Appearance", light ? Moon : Sun]].filter(([, n, d]) => hit(n, d)).map(([id, name, note, Icon]) => ({ id, name, note, Icon, section: "Commands", run: run(id) }));
     const manage = admin ? adminTools.filter(([, n, g, d]) => hit(n, g, d)).map(([id, name, note]) => ({ id: "admin-" + id, name, note, Icon: () => <AppIcon id={id} size={30} />, section: "Administration", run: () => { close(); actions.admin(id); } })) : [];
     return [...apps, ...tools, ...projects, ...mine, ...found, ...more, ...commands, ...manage];
-  }, [q, docs, w.boot, stars, recent, light, syncs]);
+  }, [catalog, q, docs, w.boot, stars, recent, light, syncs]);
   const at = Math.min(current, Math.max(0, list.length - 1));
   useEffect(() => { const el = modal.current; el.showModal(); input.current?.focus(); return () => el.close(); }, []);
   useEffect(() => { choice.current?.scrollIntoView({ block: "nearest" }); }, [at, list]); // Newer engines return a promise here.

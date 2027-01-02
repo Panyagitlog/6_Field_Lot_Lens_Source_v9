@@ -4,6 +4,7 @@
 // Google can change Meet at any time, so every step is read back from the page and an unclear page is reported,
 // never assumed. Sign-in, waiting rooms and host decisions are left to people; this code only waits and reports.
 const PARTITION = "persist:lectureflow-google-meet";
+const ZOOM_LOGIN = "https://zoom.us/signin";
 const MEET = "https://meet.google.com";
 const fail = (message, o = {}) => Object.assign(Error(message), { code: "MEET", ...o });
 /** Top-level pages the view may show: Meet and Google sign-in. Everything else is refused. */
@@ -25,8 +26,8 @@ function zoomInfo(u) {
     return m ? { id: m[1], pwd: x.searchParams.get("pwd") || "" } : null;
   } catch { return null; }
 }
-/** The Zoom web client page for a Zoom link: the meeting runs in this browser, without the Zoom application. */
-const zoomWeb = (u) => { const z = zoomInfo(u); return z ? "https://app.zoom.us/wc/" + z.id + "/join" + (z.pwd ? "?pwd=" + encodeURIComponent(z.pwd) : "") : ""; };
+// Keep the invitation's regional host, path and encoded parameters intact.
+const zoomWeb = (u) => zoomInfo(u) ? u : "";
 const meetCode = (u) => (meetUrl(u) ? new URL(u).pathname.slice(1).toLowerCase() : zoomInfo(u)?.id || "");
 /** "meet", "zoom" or "" for a meeting link. */
 const platform = (u) => (meetUrl(u) ? "meet" : zoomInfo(u) ? "zoom" : "");
@@ -193,7 +194,16 @@ async function meetCamerasOff(K) {
 /* Zoom web client (app.zoom.us/wc). Same contract as the Meet functions above. */
 function zoomState(K) {
   const b = K.body(), p = location.pathname;
-  const leave = K.find(/^leave( meeting)?$/i);
+  if (/^\/(signin|login)(\/|$)/i.test(p)) return { state: "signin" };
+  if (/this meeting link is invalid|invalid meeting id|meeting does not exist|meeting id is not valid/i.test(b))
+    return { state: "invalid", detail: /3,?001/.test(b) ? "3001" : "link" };
+  if (!p.startsWith("/wc/")) {
+    const browser = K.find(/^(join|start) from (your )?browser$/i);
+    if (browser) return { state: "prejoin", join: K.txt(browser) || K.label(browser) };
+    if (/sign in to (join|start)|only authenticated users can join/i.test(b)) return { state: "signin" };
+    return { state: "loading" };
+  }
+  const leave = K.find(/^(leave|end)( meeting)?$/i);
   if (leave) {
     let count = null;
     for (const e of K.buttons()) { const l = K.label(e) + " " + K.txt(e); if (!/particip|particpant/i.test(l)) continue; const m = l.match(/(\d{1,4})/); if (m) { count = Number(m[1]); break; } }
@@ -201,21 +211,23 @@ function zoomState(K) {
   }
   if (/\/(signin|login)/.test(p) || /sign in to join|only authenticated users can join|authorized attendees only/i.test(b)) return { state: "signin" };
   if (/browser (is )?not supported|unsupported browser|update your browser to join/i.test(b)) return { state: "unsupported" };
-  if (/invalid meeting id|meeting id is not valid|this meeting link is invalid|meeting does not exist|meeting id or passcode is incorrect|wrong passcode/i.test(b)) return { state: "invalid" };
+  if (/meeting id or passcode is incorrect|wrong passcode/i.test(b)) return { state: "invalid", detail: "passcode" };
   if (/removed you from the meeting|you have been removed|host has locked this meeting|meeting is locked|not allowed to join this meeting/i.test(b)) return { state: "denied", detail: (b.match(/[^.]{0,40}(removed you from the meeting|you have been removed|locked this meeting|meeting is locked|not allowed to join this meeting)/i) || ["Zoom refused"])[0].trim() };
   if (/host will let you in soon|waiting for the host to start|please wait for the host|we.ve let them know you.re here|you are in the waiting room/i.test(b)) return { state: "waiting" };
   if (/meeting has been ended|this meeting has ended|the meeting has ended|you left the meeting|meeting is over/i.test(b)) return { state: "ended" };
   const join = K.find(/^(join|join meeting|join from (your )?browser)$/i);
+  if (join && K.inputs().some((i) => /name/i.test([i.id, i.name, i.placeholder, K.label(i)].join(" ")) && !i.value.trim())) return { state: "signin" };
   if (join) return { state: "prejoin", join: K.txt(join) || K.label(join) };
   return { state: "loading" };
 }
 async function zoomJoin(K, o) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const web = K.find(/^join from (your )?browser$/i);
+  const web = K.find(/^(join|start) from (your )?browser$/i);
   if (web) { K.press(web); return { ok: true, pressed: K.txt(web) || "Join from your browser" }; }
+  if (!location.pathname.startsWith("/wc/")) return { error: "nojoin" };
   const field = (re) => K.inputs().find((i) => re.test([i.id, i.name, i.placeholder, i.type, K.label(i)].join(" ")));
   const name = field(/name/i);
-  if (name && !name.value.trim()) K.fill(name, o.name || "LectureFlow");
+  if (name && !name.value.trim()) return { error: "signin" };
   const pwd = field(/pwd|passcode|password/i);
   if (pwd && !pwd.value && o.passcode) K.fill(pwd, o.passcode);
   await meetDevices(K, o);
@@ -374,9 +386,11 @@ function createMeet({ WebContentsView, session, host, screen = null, changed = (
   const look = async () => {
     const wc = page();
     if (!wc) return set({ state: "closed" });
-    if (wc.isLoading() && state.state === "offline") return;
+    if (wc.isLoading()) return;
     try {
+      const before = wc.getURL();
       const s = await run(meetState);
+      if (wc !== page() || wc.isLoading() || before !== wc.getURL()) return;
       set({ ...s, url: wc.getURL(), canBack: wc.navigationHistory.canGoBack(), canForward: wc.navigationHistory.canGoForward(), loading: wc.isLoading(), zoom });
       // Meet refuses a browser without a Google sign-in. Instead of leaving its dead-end page on screen, show Google's
       // own sign-in once per meeting link; after sign-in Google returns to the meeting. A signed-in refusal stays visible.
@@ -398,7 +412,7 @@ function createMeet({ WebContentsView, session, host, screen = null, changed = (
     page().loadURL(u).catch(() => {});
   }
   function open(url, show = false) {
-    if (!meetingUrl(url) && url !== MEET + "/") throw fail("This is not a Google Meet or Zoom meeting link.");
+    if (url !== ZOOM_LOGIN && !meetingUrl(url) && url !== MEET + "/") throw fail("This is not a Google Meet or Zoom meeting link.");
     if (zoomInfo(url)) url = zoomWeb(url);
     if (!page()) {
       if (view) drop();
@@ -418,7 +432,10 @@ function createMeet({ WebContentsView, session, host, screen = null, changed = (
       set({ state: "loading" });
       wc.loadURL(url).catch(() => {});
       timer = setInterval(look, 1500);
-    } else if (page().getURL() !== url) page().loadURL(url).catch(() => {});
+    } else if (page().getURL() !== url || ["invalid", "ended", "offline", "denied"].includes(state.state)) {
+      set({ state: "loading", url });
+      page().loadURL(url).catch(() => {});
+    }
     if (show) { want = true; layout(); changed(); }
   }
   async function waitFor(pred, ms, every = 1000) {
@@ -429,6 +446,7 @@ function createMeet({ WebContentsView, session, host, screen = null, changed = (
     PARTITION,
     state: () => state,
     open,
+    zoomSignIn() { open(ZOOM_LOGIN, true); },
     signIn(back) { autoSignIn = back || autoSignIn; signIn(back || page()?.getURL()); if (!want) { want = true; changed(); } layout(); },
     signedIn,
     shown: () => want,
