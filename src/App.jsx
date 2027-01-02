@@ -306,7 +306,7 @@ function WorkspaceShell({ auth, light, theme, setTheme, look, setLook, density, 
       <Shell.Provider value={{ notify: tell, open, seen: files.add, guard, share }}>
         <div className={"ll-shell " + (reduce ? "still " : "") + (light ? "lotlens-light" : "")}>
           <header className="ll-top">
-            <button className="w-brand" aria-label="6 Field Lot Lens, go to Home" onClick={() => leave(null, "home")}><img src="./brand/dmcfs-mark.png" alt="" /><span>6 Field Lot Lens<small>DMC Finishing School</small></span></button>
+            <button className="w-brand" aria-label="DMCFS - iGrow, go to Home" onClick={() => leave(null, "home")}><img src="./brand/dmcfs-mark.png" alt="" /><span>DMCFS - iGrow<small>DMC Finishing School</small></span></button>
             <nav aria-label="Main">
               {link("home", "Home", House)}
               <Pop label="Applications" text="Applications" icon={LayoutGrid} wide {...popup("apps")}>
@@ -346,7 +346,7 @@ function WorkspaceShell({ auth, light, theme, setTheme, look, setLook, density, 
           <main className={"ll-deck " + (application === "connect" || (application && !BACKGROUND.includes(application)) ? "inside" : "")} key={application || view}>
             <WorkspaceBoundary><React.Suspense fallback={<Skeleton />}>{panel}</React.Suspense></WorkspaceBoundary>
           </main>
-          {!place && <footer className="w-foot"><span>6 Field Lot Lens · Version {update.version || "…"}</span><span>Developed by Pranav Phalke · Software Engineer, AI &amp; Automation</span></footer>}
+          {!place && <footer className="w-foot"><span>DMCFS - iGrow · Version {update.version || "…"}</span><span>Developed by Pranav Phalke · Software Engineer, AI &amp; Automation</span></footer>}
           {peek && <Drawer title="Activity" close={() => setPeek(false)}><ActivityPage feed={{ live }} /></Drawer>}
           {palette && <AppFinder catalog={apps} permits={permits} open={open} light={light} close={() => search(false)} stars={favs} recent={recent} admin={isAdmin} files={files} openFile={openFile} actions={{ home: () => leave(), settings: () => leave(null, "settings"), theme: theming.toggle, activity: () => leave(null, "activity"), admin: (id) => leave(null, "admin:" + id) }} />}
           {sharing && <React.Suspense fallback={null}><ShareDialog files={sharing} close={() => setSharing(null)} /></React.Suspense>}
@@ -386,7 +386,7 @@ function WindowBar() {
   const command = (x) => window.desktop?.action(x);
   return (
     <div className="ll-title">
-      <span>6 Field Lot Lens</span>
+      <span>DMCFS - iGrow</span>
       <small>DMCFS</small>
       {window.desktop?.platform !== "win32" && (
         <div>

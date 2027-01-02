@@ -84,7 +84,7 @@ function register({ getWindow, cloud, handoff, e2e, dev }) {
       },
       async confirm({ message, detail, action }) {
         if (e2e && process.env.ELV_E2E_CONFIRM) return process.env.ELV_E2E_CONFIRM === "yes";
-        return (await dialog.showMessageBox(alive(), { type: "warning", buttons: ["Cancel", action], defaultId: 0, cancelId: 0, noLink: true, title: "6 Field Lot Lens", message, detail })).response === 1;
+        return (await dialog.showMessageBox(alive(), { type: "warning", buttons: ["Cancel", action], defaultId: 0, cancelId: 0, noLink: true, title: "DMCFS - iGrow", message, detail })).response === 1;
       },
       open: (p) => shell.openPath(p),
       link: (u) => shell.openExternal(u),

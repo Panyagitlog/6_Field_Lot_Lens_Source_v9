@@ -1,5 +1,5 @@
 appId: com.dmcfs.desktop
-productName: 6 Field Lot Lens
+productName: DMCFS - iGrow
 copyright: Developed by Pranav Phalke
 directories:
   output: release
@@ -73,7 +73,7 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: 6 Field Lot Lens
+  shortcutName: DMCFS - iGrow
   perMachine: false
   deleteAppDataOnUninstall: false
   installerIcon: build/icon.ico
@@ -88,7 +88,7 @@ linux:
   artifactName: LotLens-${version}-${arch}.${ext}
   synopsis: DMCFS document verification and stipend processing
   desktop:
-    Name: 6 Field Lot Lens
+    Name: DMCFS - iGrow
     Terminal: "false"
     Categories: Office;
     StartupWMClass: lotlens

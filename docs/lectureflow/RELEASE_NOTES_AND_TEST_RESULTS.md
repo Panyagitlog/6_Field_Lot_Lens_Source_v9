@@ -2,7 +2,7 @@
 
 ## New: LectureFlow – Google Meet Automation Studio
 
-A new application in 6 Field Lot Lens (Applications → LectureFlow), DMCFS Pvt. Ltd., developed by Pranav Phalke.
+A new application in DMCFS - iGrow (Applications → LectureFlow), DMCFS Pvt. Ltd., developed by Pranav Phalke.
 
 - Lecture setups (sections A–J) with validation, occurrence preview, conflict warnings, readiness test, roster import.
 - Persistent scheduler in the main process (works whichever page is open), one-time / weekday / custom dates, excluded

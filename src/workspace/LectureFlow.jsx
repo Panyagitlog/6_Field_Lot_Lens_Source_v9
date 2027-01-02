@@ -424,7 +424,7 @@ function SettingsPage({ s, reload, go }) {
         <section className="w-box"><header><h2>Scheduling</h2></header>
           {row("Time zone for dashboards", "Each setup keeps its own time zone.", <select aria-label="Time zone" value={s.settings.timezone} onChange={(e) => put({ timezone: e.target.value })}>{["Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Europe/London", "America/New_York", "UTC"].map((z) => <option key={z}>{z}</option>)}</select>)}
           {row("Keep the computer awake", "Windows does not go to sleep by itself when a lecture is due within 24 hours. The screen may still turn off. Off by default; during a lecture the computer is always kept awake.", <input type="checkbox" aria-label="Keep the computer awake" checked={s.settings.keepAwakePlanned} onChange={(e) => put({ keepAwakePlanned: e.target.checked })} />)}
-          {s.settings.startup !== null && row("Start with Windows", "Opens 6 Field Lot Lens when you sign in to Windows, so scheduled lectures can start.", <input type="checkbox" aria-label="Start with Windows" checked={s.settings.startup} onChange={(e) => put({ startup: e.target.checked })} />)}
+          {s.settings.startup !== null && row("Start with Windows", "Opens DMCFS - iGrow when you sign in to Windows, so scheduled lectures can start.", <input type="checkbox" aria-label="Start with Windows" checked={s.settings.startup} onChange={(e) => put({ startup: e.target.checked })} />)}
           <p className="lf-note"><CircleAlert size={14} />A lecture runs only while the computer is on, this application is open and you are signed in. LectureFlow does not wake a computer that is switched off and does not change Windows power settings.</p>
         </section>
       </div>

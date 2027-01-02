@@ -30,9 +30,10 @@ const DEV_URL =
   !app.isPackaged && process.env.ELV_DEV ? "http://127.0.0.1:5173" : "";
 // Retain an existing per-user settings/session directory on upgrade.
 if (app.isPackaged)
-  for (const former of ["DMCFS Desktop", "Enrolment Letter Verifier"]) {
+  for (const former of ["6 Field Lot Lens", "DMCFS Desktop", "Enrolment Letter Verifier"]) {
     const old = path.join(app.getPath("appData"), former);
     if (
+      (former === "6 Field Lot Lens" && fs.existsSync(old)) ||
       fs.existsSync(path.join(old, "lotlens-cloud")) ||
       fs.existsSync(path.join(old, "settings.json"))
     ) {
@@ -90,7 +91,7 @@ function cloudConfig() {
     return {};
   }
 }
-const APP_NAME = "6 Field Lot Lens";
+const APP_NAME = "DMCFS - iGrow";
 const DEVELOPER = "Pranav Phalke";
 
 protocol.registerSchemesAsPrivileged([

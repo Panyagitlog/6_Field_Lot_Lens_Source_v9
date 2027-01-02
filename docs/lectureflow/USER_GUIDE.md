@@ -1,7 +1,7 @@
 # LectureFlow – User guide
 
 LectureFlow runs a scheduled Google Meet lecture from a recorded video. At the lecture time it joins the meeting inside
-6 Field Lot Lens, presents the video with its sound, records the meeting, takes screenshots, collects attendance and
+DMCFS - iGrow, presents the video with its sound, records the meeting, takes screenshots, collects attendance and
 writes the reports. Open it from **Applications → LectureFlow**.
 
 ## Before the first lecture (once per computer)
@@ -75,7 +75,7 @@ Meeting used for testing: `https://meet.google.com/phd-anks-xkm`.
    **Save and schedule**.
 3. Join the same meeting from a **second device** (phone or laptop) with another account, and admit it if asked.
 4. At the start time check on the second device: the lecture video is **visible** and **audible**.
-5. Switch to another application in 6 Field Lot Lens for a minute; the second device must keep receiving.
+5. Switch to another application in DMCFS - iGrow for a minute; the second device must keep receiving.
 6. After 10 minutes check the completion window, play the recording (picture and sound), open the PDF/Excel/HTML
    reports, and count the screenshots (start, every 2 minutes, end).
 7. Write the results in `RELEASE_NOTES_AND_TEST_RESULTS.md` under *Real meeting test*.

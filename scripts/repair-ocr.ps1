@@ -61,4 +61,4 @@ Set-Location $root
 Write-Host '\nRunning project diagnostics...' -ForegroundColor Cyan
 if ((Get-Command node -ErrorAction SilentlyContinue) -and (Test-Path 'scripts/doctor.mjs')) { & node scripts/doctor.mjs }
 if ($paths.Count -lt 3) { Write-Warning 'One or more OCR tools are still missing. Unverified PDFs go to Manual Review.' }
-Write-Host 'OCR repair finished. Restart 6 Field Lot Lens (and PowerShell if needed).' -ForegroundColor Green
+Write-Host 'OCR repair finished. Restart DMCFS - iGrow (and PowerShell if needed).' -ForegroundColor Green

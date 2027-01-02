@@ -238,7 +238,7 @@ async function drawObjects(doc, objects) {
       if (o.type === "link" && !/^(https?:\/\/|mailto:)/i.test(o.text)) throw fail("Links must start with https:// or mailto:.", "LINK");
       const dict =
         o.type === "note"
-          ? { Type: "Annot", Subtype: "Text", Rect, Contents: U.PDFHexString.fromText(o.text), Name: "Comment", Open: false, C: [1, 0.85, 0.3], T: U.PDFHexString.fromText("6 Field Lot Lens") }
+          ? { Type: "Annot", Subtype: "Text", Rect, Contents: U.PDFHexString.fromText(o.text), Name: "Comment", Open: false, C: [1, 0.85, 0.3], T: U.PDFHexString.fromText("DMCFS - iGrow") }
           : { Type: "Annot", Subtype: "Link", Rect, Border: [0, 0, 0], A: { Type: "Action", S: "URI", URI: U.PDFString.of(encodeURI(o.text)) } };
       page.node.addAnnot(doc.context.register(doc.context.obj(dict)));
     } else throw fail("Unsupported edit.", "EDIT");

@@ -1,6 +1,6 @@
-# Installing and using 6 Field Lot Lens 8.2.1
+# Installing and using DMCFS - iGrow 9.9.10
 
-These x64 evaluation builds are unsigned. Use an authorised test computer and synthetic inputs first. Keep a backup of your current setup. Installing this revision may update an existing Lot Lens installation and reuse its settings. The Windows archive contains SHA-256 checks for local integrity verification. The source package has separate [build instructions](README.md).
+These x64 builds are for evaluation. Use an authorised test computer and synthetic inputs first. Keep a backup of your current setup. Installing this revision reuses the existing 6 Field Lot Lens settings. Windows SmartScreen may still warn about a new or unrecognized app; changing its name does not remove that warning. Only a genuine, trusted publisher certificate and established app reputation can improve SmartScreen trust. The Windows archive contains SHA-256 checks for local integrity verification. The source package has separate [build instructions](README.md).
 
 ## SIDH Checker
 
@@ -29,14 +29,14 @@ For the first check, try the **Examples** folder in the Windows ZIP. If building
 
 ## Windows 10 and 11
 
-Extract the Windows ZIP. Run `Enrolment-Letter-Verifier-Setup-8.2.1.exe` and choose the installation folder. The installer retains its previous filename to stay compatible with release verification. Launch **6 Field Lot Lens** from the desktop or Start menu. The supplied build has no trusted publisher signature. If organisational policy blocks it, use the approved signing process. Uninstall from Installed apps. User settings and exported files remain intact.
+Extract the Windows ZIP. Run `Enrolment-Letter-Verifier-Setup-9.9.10.exe` and choose the installation folder. The installer retains its established filename to stay compatible with release verification. Launch **DMCFS - iGrow** from the desktop or Start menu. SmartScreen warnings are controlled by Windows; do not disable or bypass them. Uninstall from Installed apps. User settings and exported files remain intact.
 
 ## Ubuntu and Debian
 
 From the folder containing the DEB, run the following commands.
 
 ```sh
-sudo apt install ./LotLens-8.2.1-amd64.deb
+sudo apt install ./LotLens-9.9.10-amd64.deb
 lotlens
 ```
 

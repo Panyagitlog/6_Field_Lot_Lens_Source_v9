@@ -4,7 +4,7 @@
 
 | Item | Needed for | Notes |
 |---|---|---|
-| Windows 10/11, 6 Field Lot Lens 8.2.2+ | everything | LectureFlow is part of the application; no separate install. |
+| Windows 10/11, DMCFS - iGrow 9.9.10+ | everything | LectureFlow is part of the application; no separate install. |
 | Permission **lectureflow** | access | On by default for Head Office. Administrators change it in Settings → Policy. |
 | Google account allowed into the meetings | joining | Signed in once inside LectureFlow (Live Studio → Open meeting browser). |
 | FFmpeg (optional, recommended) | size-limited final file, video conversion, FFprobe checks | `winget install Gyan.FFmpeg`, or choose its folder in LectureFlow → Settings. Detected automatically from PATH. Intel Quick Sync (UHD 620) is used when available. |

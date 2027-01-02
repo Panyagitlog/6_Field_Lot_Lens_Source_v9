@@ -6,7 +6,7 @@ const INK = "FF172033", HEAD = "FFDDF7E3";
 const sheetName = (n, used) => { let s = String(n).replace(/[[\]:*?/\\]/g, " ").replace(/^'+|'+$/g, "").trim().slice(0, 31) || "Sheet", i = 1; while (used.has(s.toLowerCase())) s = s.slice(0, 27) + " " + ++i; used.add(s.toLowerCase()); return s; };
 /** sheets: [{name, columns:[{name, type}], rows, note}]. Written piece by piece, so large tables need little memory. */
 async function excel(file, sheets) {
-  const { stream } = require("exceljs"), w = new stream.xlsx.WorkbookWriter({ filename: file, useStyles: true, useSharedStrings: true }), used = new Set(); w.creator = "6 Field Lot Lens";
+  const { stream } = require("exceljs"), w = new stream.xlsx.WorkbookWriter({ filename: file, useStyles: true, useSharedStrings: true }), used = new Set(); w.creator = "DMCFS - iGrow";
   for (const s of sheets) {
     if (s.rows.length > 1048570) throw Object.assign(Error("Excel allows 1,048,576 rows in one sheet. Save this table as CSV."), { code: "INPUT" });
     const ws = w.addWorksheet(sheetName(s.name, used), { views: [{ state: "frozen", ySplit: 1 }] }), sample = s.rows.slice(0, 200);

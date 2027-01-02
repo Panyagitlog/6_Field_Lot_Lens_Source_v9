@@ -600,7 +600,7 @@ function AuthPage({ children }) {
             <span>DMC Finishing School</span>
           </div>
           <div className="cyber-visual-container">
-            <Scene/><h1 style={{fontSize:46,letterSpacing:"-0.035em"}}>6 Field Lot Lens</h1>
+            <Scene/><h1 style={{fontSize:46,letterSpacing:"-0.035em"}}>DMCFS - iGrow</h1>
             
             <p className="cyber-subtext">Verify enrolments, prepare documents and manage stipend payslips.</p>
           </div>

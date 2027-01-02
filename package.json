@@ -1,10 +1,10 @@
 {
   "name": "enrolment-letter-verifier",
-  "productName": "6 Field Lot Lens",
-  "version": "9.9.9",
+  "productName": "DMCFS - iGrow",
+  "version": "9.9.10",
   "private": true,
   "type": "module",
-  "description": "6 Field Lot Lens desktop suite for DMCFS enrollment, training and document workflows.",
+  "description": "DMCFS - iGrow desktop suite for enrollment, training and document workflows.",
   "author": "Pranav Phalke",
   "main": "out/main/index.cjs",
   "scripts": {

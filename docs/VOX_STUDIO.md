@@ -1,6 +1,6 @@
 # Vox Studio · Windows validation guide
 
-6 Field Lot Lens · DMC Finishing School Pvt. Ltd. · Pranav Phalke
+DMCFS - iGrow · DMC Finishing School Pvt. Ltd. · Pranav Phalke
 
 **Status: development build. Do not issue it as a verified cloning product.** The new launcher ID is `vox_studio`. The existing `vox` entry retains dictation, transcription, subtitles, speech generation and conversion. The new workspace shares the existing voice permission and model store. It also checks assignment and surprise status in the desktop service. Super Admin uses Edit applications. Deploy the reviewed lotlens-admin Edge Function change through the normal release process before assigning the underscore ID on a server that only accepts hyphens. No RTHC schema changes or separate login are required.
 
